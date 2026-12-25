@@ -49,7 +49,7 @@ flowchart LR
 | `payment` | 결제 |
 | `settlement` | 정산 |
 | `common` | 여러 도메인이 함께 쓰는 코드 (공통 예외, 공통 응답 등) |
-| `app` | 실행 클래스와 `application.properties`. 도메인 기능은 넣지 않습니다. |
+| `app` | 실행 클래스와 `application.yml`. 도메인 기능은 넣지 않습니다. |
 
 한 도메인에서만 쓰는 코드는 `common`이 아니라 그 도메인 모듈에 둡니다.
 
