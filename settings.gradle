@@ -1,0 +1,16 @@
+rootProject.name = 'swimmingly'
+
+// 실행 모듈
+include 'app'
+
+// 공통 모듈
+include 'common'
+
+// 도메인 모듈
+include 'user'
+include 'auction'
+include 'drop'
+include 'product'
+include 'order'
+include 'payment'
+include 'settlement'
