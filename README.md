@@ -5,38 +5,212 @@
 - 브랜치, 커밋, PR 규칙: [CONTRIBUTING.md](CONTRIBUTING.md)
 - 작업 티켓: [Jira KAN](https://madeby.atlassian.net/jira/software/projects/KAN/summary)
 
-## 기술 스택
+**기술 스택:** Java 21, Spring Boot 4.2.1, Gradle, PostgreSQL 17
 
-Java 21, Spring Boot 4.2.1, Gradle, PostgreSQL 17
+## 처음 실행하기
 
-## 모듈 구조
+Java 21과 Docker가 필요합니다. Gradle은 따로 설치하지 않아도 됩니다.
+명령은 모두 저장소의 최상위 폴더에서 실행합니다. Windows 명령 프롬프트에서는 `./gradlew` 대신 `gradlew.bat`을 씁니다.
 
-Gradle 멀티 모듈로 나눈 모듈러 모놀리스입니다. 배포 결과물은 `app`의 jar 하나입니다.
+```bash
+docker compose up -d      # 1. 로컬 DB 실행
+./gradlew :app:bootRun    # 2. 애플리케이션 실행 (종료: Ctrl + C)
+```
 
-| 모듈 | 역할 |
+로그에 `Started SwimminglyApplication`이 나오면 성공입니다. 주소는 `http://localhost:8080`입니다.
+
+IntelliJ에서는 `app`이나 `user` 같은 하위 폴더가 아니라 **최상위 폴더**를 열고, `app` 모듈의 `SwimminglyApplication`을 실행합니다.
+
+## 멀티 모듈 이해하기
+
+보통의 Spring 프로젝트는 `src` 폴더 하나에 모든 코드를 넣습니다. 이 프로젝트는 회원, 상품, 주문 같은 도메인마다 폴더를 나누고, 폴더마다 `src`와 `build.gradle`을 따로 둡니다. 이 폴더 하나하나가 **모듈**입니다.
+
+- 모듈은 나뉘어 있어도 **서버는 하나**입니다. `app`이 모든 모듈을 모아 함께 실행합니다.
+- 모듈끼리는 **메서드를 호출**합니다. HTTP로 통신하지 않습니다.
+- 다른 모듈의 코드는 `build.gradle`에 **선언해야만** 쓸 수 있습니다. 그래서 도메인끼리 무분별하게 얽히지 않습니다.
+
+```mermaid
+flowchart LR
+    app["app (실행)"] --> domain["도메인 모듈 7개"]
+    domain --> common["common (공통)"]
+```
+
+화살표는 "가져다 쓴다"는 뜻이고, 반대 방향으로는 쓸 수 없습니다.
+
+### 어떤 코드를 어디에 두나요?
+
+| 모듈 | 넣는 코드 |
 | --- | --- |
-| `app` | 애플리케이션 실행, 환경 설정, 전체 모듈 조립 |
-| `common` | 여러 도메인이 함께 쓰는 공통 코드 |
 | `user` | 회원 |
+| `product` | 상품 |
 | `auction` | 경매 |
 | `drop` | 드롭 |
-| `product` | 상품 |
 | `order` | 주문 |
 | `payment` | 결제 |
 | `settlement` | 정산 |
+| `common` | 여러 도메인이 함께 쓰는 코드 (공통 예외, 공통 응답 등) |
+| `app` | 실행 클래스와 `application.properties`. 도메인 기능은 넣지 않습니다. |
 
-- 각 모듈의 코드는 `com.swimmingly.<모듈명>` 패키지에 둡니다.
-- 다른 도메인이 필요하면 해당 모듈의 `build.gradle`에 의존성을 선언합니다. 순환 의존은 빌드가 실패합니다.
-- `common`은 도메인 모듈에 의존하지 않습니다.
+한 도메인에서만 쓰는 코드는 `common`이 아니라 그 도메인 모듈에 둡니다.
 
-## 실행 방법
+### 모듈 안의 구조
 
-Java 21과 Docker가 필요합니다.
-
-```bash
-docker compose up -d          # 로컬 DB 실행 (포트 5433)
-./gradlew :app:bootRun        # 애플리케이션 실행
-./gradlew build               # 전체 빌드와 테스트 (Docker 실행 필요)
+```
+product/
+├── build.gradle                          이 모듈이 쓰는 다른 모듈과 라이브러리
+└── src/
+    ├── main/java/com/swimmingly/product/     기능 코드
+    └── test/java/com/swimmingly/product/     테스트 코드
 ```
 
-DB 접속 정보는 `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` 환경 변수로 바꿀 수 있습니다.
+패키지는 반드시 `com.swimmingly.<모듈명>`으로 시작해야 합니다. 다른 이름을 쓰면 Spring이 클래스를 찾지 못합니다.
+
+## 따라 하기: 기능 추가
+
+상품 이름을 돌려주는 API를 `product` 모듈에 만드는 예시입니다. 컨트롤러와 서비스를 만드는 방법은 일반 Spring 프로젝트와 같습니다.
+
+**1. 서비스를 만듭니다.**
+
+```java
+// product/src/main/java/com/swimmingly/product/ProductService.java
+package com.swimmingly.product;
+
+import org.springframework.stereotype.Service;
+
+@Service
+public class ProductService {
+
+	public String getName(Long productId) {
+		return "상품 " + productId;
+	}
+}
+```
+
+**2. 컨트롤러를 만듭니다.**
+
+```java
+// product/src/main/java/com/swimmingly/product/ProductController.java
+package com.swimmingly.product;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequiredArgsConstructor
+public class ProductController {
+
+	private final ProductService productService;
+
+	@GetMapping("/products/{productId}")
+	public String getProduct(@PathVariable Long productId) {
+		return productService.getName(productId);
+	}
+}
+```
+
+**3. 애플리케이션을 다시 실행하고 호출합니다.** `app`에 따로 등록할 것은 없습니다.
+
+아직 보안 설정이 없어 모든 API에 로그인이 필요합니다. 비밀번호는 실행 로그의 `Using generated security password` 뒤에 나오며, 실행할 때마다 바뀝니다.
+
+```bash
+curl -u user:로그에_나온_비밀번호 http://localhost:8080/products/1
+```
+
+## 따라 하기: 다른 모듈의 코드 사용
+
+`order`에서 `product`의 `ProductService`를 쓰는 예시입니다.
+
+**1. 사용하는 쪽의 `build.gradle`에 모듈을 추가합니다.** 수정한 뒤 IntelliJ에서 Gradle 새로고침을 누릅니다.
+
+```groovy
+// order/build.gradle
+dependencies {
+	implementation project(':common')
+	implementation project(':product') // 추가
+	testImplementation testFixtures(project(':common'))
+}
+```
+
+**2. 평소처럼 주입받아 사용합니다.**
+
+```java
+// order/src/main/java/com/swimmingly/order/OrderService.java
+package com.swimmingly.order;
+
+import com.swimmingly.product.ProductService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+@Service
+@RequiredArgsConstructor
+public class OrderService {
+
+	private final ProductService productService;
+
+	public String order(Long productId) {
+		return productService.getName(productId) + " 주문 완료";
+	}
+}
+```
+
+지켜야 할 점은 두 가지입니다.
+
+- **서로 참조하지 않습니다.** `order`가 `product`를 쓰면 `product`는 `order`를 쓸 수 없고, 선언하면 빌드가 실패합니다. 양쪽이 서로 필요하다면 역할을 다시 나누거나 이벤트로 연결합니다.
+- **다른 모듈은 서비스를 통해 사용합니다.** 다른 모듈의 Repository나 엔티티를 직접 쓰지 않습니다. 그래야 한 도메인의 테이블이 바뀌어도 다른 도메인에 영향이 적습니다.
+
+## 라이브러리 추가
+
+| 사용하는 곳 | 선언할 파일 |
+| --- | --- |
+| 모든 모듈 | 최상위 `build.gradle`의 `subprojects` 안 |
+| 한 모듈 | 그 모듈의 `build.gradle` |
+
+Web, JPA, Validation, Security, AOP, Lombok과 테스트 라이브러리는 모든 모듈에 이미 들어 있습니다.
+Spring Boot가 관리하는 라이브러리는 버전을 적지 않습니다.
+
+## 데이터베이스
+
+- 로컬 DB는 `localhost:5433`이며 DB 이름, 사용자, 비밀번호는 모두 `swimmingly`입니다.
+- 다른 DB를 쓰려면 환경 변수 `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`를 지정합니다.
+- **엔티티를 만들어도 테이블은 자동으로 생기지 않습니다.** 테이블 관리 방식은 아직 정하지 않았습니다.
+- `user`와 `order`는 SQL 예약어입니다. 엔티티에 `@Table(name = "users")`, `@Table(name = "orders")`처럼 이름을 지정합니다.
+
+```bash
+docker compose down       # DB 종료 (데이터 유지)
+docker compose down -v    # DB 종료, 로컬 데이터도 모두 삭제
+```
+
+## 테스트
+
+```bash
+./gradlew :product:test   # 한 모듈만 테스트
+./gradlew build           # 전체 빌드와 테스트 (PR을 올리기 전에 실행, Docker 필요)
+```
+
+| 테스트 위치 | 사용하는 DB |
+| --- | --- |
+| 도메인 모듈 | H2. 메모리 DB라 Docker가 필요 없습니다. |
+| `app` | PostgreSQL. 테스트할 때 Docker로 자동 실행됩니다. |
+
+도메인 모듈에서도 `@DataJpaTest`와 `@WebMvcTest`를 쓸 수 있습니다. 필요한 설정은 `common`의 `ModuleTestApplication`에 있습니다.
+PostgreSQL에서만 동작하는 쿼리는 H2에서 실패할 수 있으니 `app`에서 테스트합니다.
+
+## 자주 만나는 문제
+
+| 증상 | 확인할 것 |
+| --- | --- |
+| 다른 모듈의 클래스를 import할 수 없음 | 사용하는 모듈의 `build.gradle`에 `implementation project(':모듈명')`이 있는지 확인하고 Gradle을 새로고침합니다. |
+| `Circular dependency` 오류로 빌드 실패 | 두 모듈이 서로를 참조하고 있습니다. 한쪽 의존성을 제거합니다. |
+| API가 404 | 패키지가 `com.swimmingly.<모듈명>`으로 시작하는지 확인합니다. |
+| API가 401 | 로그인이 필요합니다. 위의 `curl -u` 예시를 참고합니다. |
+| 실행할 때 DB 연결 실패 | Docker가 켜져 있는지, `docker compose up -d`를 실행했는지 확인합니다. |
+| `app` 테스트만 실패 | Docker가 켜져 있는지 확인합니다. |
+
+## 새 도메인 모듈 추가
+
+1. `settings.gradle`에 `include '모듈명'`을 추가합니다.
+2. `모듈명/build.gradle`을 만들고 다른 도메인 모듈의 내용을 복사합니다.
+3. `모듈명/src/main/java/com/swimmingly/모듈명/` 아래에 코드를 작성합니다.
+4. `app/build.gradle`에 `implementation project(':모듈명')`을 추가합니다. 빠뜨리면 실행할 때 포함되지 않습니다.
