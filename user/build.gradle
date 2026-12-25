@@ -1,0 +1,6 @@
+dependencies {
+	implementation project(':common')
+	testImplementation testFixtures(project(':common'))
+
+	// 다른 도메인 모듈이 필요하면 여기에 선언합니다. 예: implementation project(':product')
+}

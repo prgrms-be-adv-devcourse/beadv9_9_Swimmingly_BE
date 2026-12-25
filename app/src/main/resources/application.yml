@@ -1,0 +1,10 @@
+spring:
+  application:
+    name: swimmingly
+  # 기본값은 docker-compose.yml의 로컬 DB이며, 환경 변수로 덮어씁니다.
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/swimmingly}
+    username: ${DB_USERNAME:swimmingly}
+    password: ${DB_PASSWORD:swimmingly}
+  jpa:
+    open-in-view: false

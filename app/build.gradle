@@ -1,0 +1,27 @@
+plugins {
+	id 'org.springframework.boot'
+}
+
+dependencies {
+	implementation project(':common')
+	implementation project(':user')
+	implementation project(':auction')
+	implementation project(':drop')
+	implementation project(':product')
+	implementation project(':order')
+	implementation project(':payment')
+	implementation project(':settlement')
+
+	runtimeOnly 'org.postgresql:postgresql'
+	// 개발할 때만 쓰며 배포 jar에는 포함되지 않습니다.
+	developmentOnly 'org.springframework.boot:spring-boot-devtools'
+
+	testImplementation 'org.springframework.boot:spring-boot-testcontainers'
+	testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
+	testImplementation 'org.testcontainers:testcontainers-postgresql'
+}
+
+// 실행 가능한 jar만 만듭니다.
+tasks.named('jar') {
+	enabled = false
+}
