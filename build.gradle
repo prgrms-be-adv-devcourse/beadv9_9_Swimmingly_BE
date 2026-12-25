@@ -29,16 +29,20 @@ subprojects {
 
 	dependencies {
 		implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+		implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+		implementation 'org.springframework.boot:spring-boot-starter-validation'
 		implementation 'org.springframework.boot:spring-boot-starter-security'
 		implementation 'org.springframework.boot:spring-boot-starter-aspectj'
 		runtimeOnly 'com.h2database:h2'
 
 		compileOnly 'org.projectlombok:lombok'
 		annotationProcessor 'org.projectlombok:lombok'
-		testCompileOnly 'org.projectlombok:lombok'
-		testAnnotationProcessor 'org.projectlombok:lombok'
 
 		testImplementation 'org.springframework.boot:spring-boot-starter-test'
+		testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
+		testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
+		testCompileOnly 'org.projectlombok:lombok'
+		testAnnotationProcessor 'org.projectlombok:lombok'
 		testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 	}
 
@@ -48,16 +52,5 @@ subprojects {
 
 	tasks.named('test') {
 		useJUnitPlatform()
-	}
-}
-
-// 도메인 모듈의 공통 의존성 (app, common 제외)
-configure(subprojects.findAll { !(it.name in ['app', 'common']) }) {
-	dependencies {
-		implementation project(':common')
-		implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
-		implementation 'org.springframework.boot:spring-boot-starter-validation'
-		testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
-		testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
 	}
 }
