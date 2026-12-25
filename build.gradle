@@ -33,7 +33,6 @@ subprojects {
 		implementation 'org.springframework.boot:spring-boot-starter-validation'
 		implementation 'org.springframework.boot:spring-boot-starter-security'
 		implementation 'org.springframework.boot:spring-boot-starter-aspectj'
-		runtimeOnly 'com.h2database:h2'
 
 		compileOnly 'org.projectlombok:lombok'
 		annotationProcessor 'org.projectlombok:lombok'
@@ -43,11 +42,16 @@ subprojects {
 		testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
 		testCompileOnly 'org.projectlombok:lombok'
 		testAnnotationProcessor 'org.projectlombok:lombok'
+		testRuntimeOnly 'com.h2database:h2'
 		testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 	}
 
 	tasks.withType(JavaCompile).configureEach {
 		options.encoding = 'UTF-8'
+		// @PathVariable, @RequestParam 등이 파라미터 이름을 읽을 수 있게 합니다.
+		if (!options.compilerArgs.contains('-parameters')) {
+			options.compilerArgs.add('-parameters')
+		}
 	}
 
 	tasks.named('test') {
