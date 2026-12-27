@@ -1,0 +1,9 @@
+plugins {
+	id 'java-test-fixtures'
+}
+
+dependencies {
+	// 도메인 모듈에 의존하지 않습니다.
+
+	testFixturesImplementation 'org.springframework.boot:spring-boot-autoconfigure'
+}
