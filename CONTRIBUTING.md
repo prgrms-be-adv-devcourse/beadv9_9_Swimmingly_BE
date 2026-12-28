@@ -41,6 +41,8 @@ type은 소문자로 쓰고 scope는 쓰지 않습니다.
 | test | 테스트 추가, 수정 |
 | chore | 빌드, 설정 등 기타 변경 |
 
+저장소를 받은 뒤 `git config core.hooksPath .githooks`를 한 번 실행하면 티켓번호가 자동으로 붙습니다.
+
 ## PR 제목
 
 `[티켓번호] type: 제목`
