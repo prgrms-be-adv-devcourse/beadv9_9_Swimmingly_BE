@@ -1,0 +1,28 @@
+name: PR 제목 티켓번호
+
+on:
+  pull_request:
+    types: [opened, edited, reopened]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  title:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 브랜치 이름의 티켓번호를 PR 제목에 붙이기
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          BRANCH: ${{ github.head_ref }}
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          ticket=$(printf '%s\n' "$BRANCH" | grep -oE 'MAD-[0-9]+' | head -n 1 || true)
+          if [ -z "$ticket" ]; then exit 0; fi
+          rest=$(printf '%s\n' "$TITLE" | sed -E 's/^\[?MAD-[0-9]+\]?[[:space:]]*//')
+          new="[$ticket] $rest"
+          if [ "$new" != "$TITLE" ]; then
+            gh api --silent -X PATCH "repos/$REPO/pulls/$NUMBER" -f title="$new"
+          fi
