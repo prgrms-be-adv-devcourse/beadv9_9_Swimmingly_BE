@@ -25,4 +25,4 @@
 
 ## 관련 티켓
 
-- https://madeby.atlassian.net/browse/KAN-
+- https://madeby.atlassian.net/browse/MAD-
