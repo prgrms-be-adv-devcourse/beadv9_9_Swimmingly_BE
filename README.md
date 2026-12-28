@@ -118,6 +118,12 @@ public class ProductController {
 curl -u user:로그에_나온_비밀번호 http://localhost:8080/products/1
 ```
 
+## API 명세 (Swagger)
+
+애플리케이션을 실행하고 `http://localhost:8080/swagger-ui.html`에 접속합니다. 로그인 화면이 나오면 사용자 이름 `user`와 실행 로그의 비밀번호를 입력합니다.
+
+컨트롤러는 자동으로 명세에 추가됩니다. 설명을 더하려면 컨트롤러에 `@Tag`, 메서드에 `@Operation`을 붙입니다.
+
 ## 따라 하기: 다른 모듈의 코드 사용
 
 `order`에서 `product`의 `ProductService`를 쓰는 예시입니다.
@@ -167,7 +173,7 @@ public class OrderService {
 | 모든 모듈 | 최상위 `build.gradle`의 `subprojects` 안 |
 | 한 모듈 | 그 모듈의 `build.gradle` |
 
-Web, JPA, Validation, Security, AOP, Lombok과 테스트 라이브러리는 모든 모듈에 이미 들어 있습니다.
+Web, JPA, Validation, Security, AOP, Swagger(springdoc), Lombok과 테스트 라이브러리는 모든 모듈에 이미 들어 있습니다.
 Spring Boot가 관리하는 라이브러리는 버전을 적지 않습니다.
 
 ## 데이터베이스
