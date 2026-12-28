@@ -1,6 +1,6 @@
 # 협업 규칙
 
-모든 작업은 [Jira KAN](https://madeby.atlassian.net/jira/software/projects/KAN/summary) 티켓에서 시작합니다.
+모든 작업은 [Jira MAD](https://madeby.atlassian.net/jira/software/projects/MAD/summary) 티켓에서 시작합니다.
 
 ## 작업 순서
 
@@ -16,18 +16,18 @@
 
 `type/도메인-티켓번호-설명`
 
-- `feat/정산-KAN-1-user-로그인`
-- `fix/경매-KAN-23-입찰-오류`
+- `feat/정산-MAD-1-user-로그인`
+- `fix/경매-MAD-23-입찰-오류`
 
 Git 브랜치 이름에는 `[`를 쓸 수 없어 도메인에 대괄호를 붙이지 않습니다.
-티켓 번호는 Jira에 나온 그대로 씁니다. (`KAN-01`이 아니라 `KAN-1`)
+티켓 번호는 Jira에 나온 그대로 씁니다. (`MAD-01`이 아니라 `MAD-1`)
 
 ## 커밋 메시지
 
 `티켓번호 type: 요약`
 
-- `KAN-1 feat: 홈 화면 UI 구현`
-- `KAN-23 fix: 토스트 미표시 버그 수정`
+- `MAD-1 feat: 홈 화면 UI 구현`
+- `MAD-23 fix: 토스트 미표시 버그 수정`
 
 type은 소문자로 쓰고 scope는 쓰지 않습니다.
 
@@ -45,7 +45,7 @@ type은 소문자로 쓰고 scope는 쓰지 않습니다.
 
 `[티켓번호] type: 제목`
 
-- `[KAN-1] feat: 홈 화면 UI 구현`
+- `[MAD-1] feat: 홈 화면 UI 구현`
 
 ## 충돌 해결
 

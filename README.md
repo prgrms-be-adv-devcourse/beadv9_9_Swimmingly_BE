@@ -3,7 +3,7 @@
 창작자 마켓 서비스 **일사천리**의 백엔드 저장소입니다.
 
 - 브랜치, 커밋, PR 규칙: [CONTRIBUTING.md](CONTRIBUTING.md)
-- 작업 티켓: [Jira KAN](https://madeby.atlassian.net/jira/software/projects/KAN/summary)
+- 작업 티켓: [Jira MAD](https://madeby.atlassian.net/jira/software/projects/MAD/summary)
 
 **기술 스택:** Java 21, Spring Boot 4.2.1, Gradle, PostgreSQL 17
 
@@ -92,6 +92,7 @@ public class ProductService {
 // product/src/main/java/com/swimmingly/product/ProductController.java
 package com.swimmingly.product;
 
+import com.swimmingly.common.response.ApiResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -104,8 +105,8 @@ public class ProductController {
 	private final ProductService productService;
 
 	@GetMapping("/products/{productId}")
-	public String getProduct(@PathVariable Long productId) {
-		return productService.getName(productId);
+	public ApiResponse<String> getProduct(@PathVariable Long productId) {
+		return ApiResponse.success(productService.getName(productId));
 	}
 }
 ```
@@ -117,6 +118,100 @@ public class ProductController {
 ```bash
 curl -u user:로그에_나온_비밀번호 http://localhost:8080/products/1
 ```
+
+## 공통 응답과 예외 처리
+
+모든 API는 같은 형식으로 응답합니다. **성공하면 `ApiResponse`를 반환하고, 실패하면 예외를 던집니다.** 실패 응답은 `common`의 `ExceptionAdvice`가 만들어 주므로 컨트롤러에서 `try-catch`를 쓰지 않습니다.
+
+### 성공 응답
+
+```java
+// 200 OK
+@GetMapping("/orders/{orderId}")
+public ApiResponse<OrderResponse> getOrder(@PathVariable Long orderId) {
+	return ApiResponse.success(orderService.getOrder(orderId));
+}
+
+// 201 Created: HTTP 상태도 바꿔야 하므로 ResponseEntity로 감쌉니다.
+@PostMapping("/orders")
+public ResponseEntity<ApiResponse<OrderResponse>> createOrder(@Valid @RequestBody OrderRequest request) {
+	return ResponseEntity.status(SuccessStatus.CREATED.getHttpStatus())
+		.body(ApiResponse.success(SuccessStatus.CREATED, orderService.create(request)));
+}
+```
+
+```json
+{
+  "success": true,
+  "code": "OK",
+  "message": "요청이 성공했습니다.",
+  "data": { "orderId": 1024 }
+}
+```
+
+돌려줄 데이터가 없으면 `ApiResponse.success(null)`을 반환합니다. 이때 `data`는 응답에서 빠집니다.
+
+### 실패 응답
+
+**1. 도메인 모듈에 에러 코드를 추가합니다.** 파일이 없으면 `product`의 `ProductErrorStatus`를 참고해 `도메인명ErrorStatus`를 만듭니다. 코드는 `도메인-번호` 형식입니다.
+
+```java
+// product/src/main/java/com/swimmingly/product/ProductErrorStatus.java
+OUT_OF_STOCK(HttpStatus.CONFLICT, "PRODUCT-001", "재고가 부족합니다.");
+```
+
+**2. 서비스에서 예외를 던집니다.**
+
+```java
+throw new GeneralException(ProductErrorStatus.OUT_OF_STOCK);
+```
+
+에러 코드에 적은 HTTP 상태(409)로 아래 응답이 나갑니다.
+
+```json
+{
+  "success": false,
+  "code": "PRODUCT-001",
+  "message": "재고가 부족합니다."
+}
+```
+
+여러 도메인이 함께 쓰는 에러는 `common`의 `ErrorStatus`에 있습니다. 예: `ErrorStatus.NOT_FOUND`
+
+### 입력값 검증
+
+요청 객체에 제약을 붙이고, 컨트롤러 파라미터에 `@Valid`를 붙입니다. `message`에 적은 문구가 응답의 `reason`이 됩니다.
+
+```java
+public record OrderRequest(
+	@Min(value = 1, message = "1 이상이어야 합니다.") int quantity
+) {
+}
+```
+
+```json
+{
+  "success": false,
+  "code": "COMMON-001",
+  "message": "입력값이 올바르지 않습니다.",
+  "errors": [
+    { "field": "quantity", "reason": "1 이상이어야 합니다." }
+  ]
+}
+```
+
+JSON 문법이나 타입이 잘못된 요청은 필드를 특정할 수 없어 `errors` 없이 나갑니다.
+
+### 주의할 점
+
+- `ApiResponse`는 `com.swimmingly.common.response.ApiResponse`를 import합니다. Swagger에도 이름이 같은 어노테이션이 있습니다.
+- 로그인하지 않았거나 권한이 없을 때의 응답은 아직 이 형식이 아닙니다. Security 설정을 만들 때 맞출 예정입니다.
+
+## API 명세 (Swagger)
+
+애플리케이션을 실행하고 `http://localhost:8080/swagger-ui.html`에 접속합니다. 로그인 화면이 나오면 사용자 이름 `user`와 실행 로그의 비밀번호를 입력합니다.
+
+컨트롤러는 자동으로 명세에 추가됩니다. 설명을 더하려면 컨트롤러에 `@Tag`, 메서드에 `@Operation`을 붙입니다.
 
 ## 따라 하기: 다른 모듈의 코드 사용
 
@@ -167,7 +262,7 @@ public class OrderService {
 | 모든 모듈 | 최상위 `build.gradle`의 `subprojects` 안 |
 | 한 모듈 | 그 모듈의 `build.gradle` |
 
-Web, JPA, Validation, Security, AOP, Lombok과 테스트 라이브러리는 모든 모듈에 이미 들어 있습니다.
+Web, JPA, Validation, Security, AOP, Swagger(springdoc), Lombok과 테스트 라이브러리는 모든 모듈에 이미 들어 있습니다.
 Spring Boot가 관리하는 라이브러리는 버전을 적지 않습니다.
 
 ## 데이터베이스

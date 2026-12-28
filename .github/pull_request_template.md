@@ -1,4 +1,4 @@
-<!-- PR 제목: [KAN-번호] feat: 제목 -->
+<!-- PR 제목: [MAD-번호] feat: 제목 -->
 
 ## 기능 설명
 
@@ -25,4 +25,4 @@
 
 ## 관련 티켓
 
-- https://madeby.atlassian.net/browse/KAN-
+- https://madeby.atlassian.net/browse/MAD-
