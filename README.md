@@ -3,7 +3,7 @@
 창작자 마켓 서비스 **일사천리**의 백엔드 저장소입니다.
 
 - 브랜치, 커밋, PR 규칙: [CONTRIBUTING.md](CONTRIBUTING.md)
-- 작업 티켓: [Jira KAN](https://madeby.atlassian.net/jira/software/projects/KAN/summary)
+- 작업 티켓: [Jira MAD](https://madeby.atlassian.net/jira/software/projects/MAD/summary)
 
 **기술 스택:** Java 21, Spring Boot 4.2.1, Gradle, PostgreSQL 17
 
