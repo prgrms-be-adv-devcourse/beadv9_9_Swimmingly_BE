@@ -104,7 +104,7 @@ public class ProductController {
 
 	private final ProductService productService;
 
-	@GetMapping("/products/{productId}")
+	@GetMapping("/api/v1/products/{productId}")
 	public ApiResponse<String> getProduct(@PathVariable Long productId) {
 		return ApiResponse.success(productService.getName(productId));
 	}
@@ -116,7 +116,7 @@ public class ProductController {
 아직 보안 설정이 없어 모든 API에 로그인이 필요합니다. 비밀번호는 실행 로그의 `Using generated security password` 뒤에 나오며, 실행할 때마다 바뀝니다.
 
 ```bash
-curl -u user:로그에_나온_비밀번호 http://localhost:8080/products/1
+curl -u user:로그에_나온_비밀번호 http://localhost:8080/api/v1/products/1
 ```
 
 ## 공통 응답과 예외 처리
@@ -127,13 +127,13 @@ curl -u user:로그에_나온_비밀번호 http://localhost:8080/products/1
 
 ```java
 // 200 OK
-@GetMapping("/orders/{orderId}")
+@GetMapping("/api/v1/orders/{orderId}")
 public ApiResponse<OrderResponse> getOrder(@PathVariable Long orderId) {
 	return ApiResponse.success(orderService.getOrder(orderId));
 }
 
 // 201 Created: HTTP 상태도 바꿔야 하므로 ResponseEntity로 감쌉니다.
-@PostMapping("/orders")
+@PostMapping("/api/v1/orders")
 public ResponseEntity<ApiResponse<OrderResponse>> createOrder(@Valid @RequestBody OrderRequest request) {
 	return ResponseEntity.status(SuccessStatus.CREATED.getHttpStatus())
 		.body(ApiResponse.success(SuccessStatus.CREATED, orderService.create(request)));
@@ -269,7 +269,7 @@ Spring Boot가 관리하는 라이브러리는 버전을 적지 않습니다.
 
 - 로컬 DB는 `localhost:5433`이며 DB 이름, 사용자, 비밀번호는 모두 `swimmingly`입니다.
 - 다른 DB를 쓰려면 환경 변수 `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`를 지정합니다.
-- **엔티티를 만들어도 테이블은 자동으로 생기지 않습니다.** 테이블 관리 방식은 아직 정하지 않았습니다.
+- **엔티티를 만들어도 테이블은 자동으로 생기지 않습니다.** 테이블은 Flyway로 관리하기로 했고, 아직 설정 전입니다.
 - `user`와 `order`는 SQL 예약어입니다. 엔티티에 `@Table(name = "users")`, `@Table(name = "orders")`처럼 이름을 지정합니다.
 
 ```bash
