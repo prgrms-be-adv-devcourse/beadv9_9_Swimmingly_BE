@@ -1,0 +1,11 @@
+#!/bin/sh
+# 브랜치 이름의 티켓번호를 커밋 메시지 앞에 붙입니다.
+# 예: feat/경매-MAD-57-입찰 브랜치에서 "feat: 입찰 구현" -> "MAD-57 feat: 입찰 구현"
+
+case "$2" in merge|squash|commit) exit 0 ;; esac
+
+ticket=$(git branch --show-current | grep -oE 'MAD-[0-9]+' | head -n 1)
+[ -z "$ticket" ] && exit 0
+head -n 1 "$1" | grep -qE '^MAD-[0-9]+' && exit 0
+
+printf '%s %s\n' "$ticket" "$(cat "$1")" > "$1.tmp" && mv "$1.tmp" "$1"
