@@ -37,22 +37,22 @@ public class LedgerRecordService {
 	 */
 	@Transactional
 	public boolean record(LedgerRecordCommand command) {
-        // 1. 거래 저장. 같은 멱등키가 있으면 종료
+		// 1. 거래 저장. 같은 멱등키가 있으면 종료
 		if (!insertTransaction(command)) {
 			return false;
 		}
 		Long transactionId = ledgerTransactionRepository.findIdByIdempotencyKey(command.idempotencyKey())
 				.orElseThrow(() -> new IllegalStateException("저장한 원장 거래를 찾을 수 없습니다."));
 
-        // 2. 계정 ID 조회. 회원·스토어 계정이 없으면 생성
-        Map<AccountKey, Long> accountIds = resolveAccountIds(command.lines());
+		// 2. 계정 ID 조회. 회원·스토어 계정이 없으면 생성
+		Map<AccountKey, Long> accountIds = resolveAccountIds(command.lines());
 
-        // 3. 기록 생성. 예치금 줄이면 잔액도 잠그고 변경 (부족하면 전체 롤백)
+		// 3. 기록 생성. 예치금 줄이면 잔액도 잠그고 변경 (부족하면 전체 롤백)
 		List<LedgerEntry> entries = command.lines().stream()
 				.map(line -> createEntry(transactionId, accountIds.get(AccountKey.from(line)), line))
 				.toList();
 
-        // 4. 기록 저장
+		// 4. 기록 저장
 		ledgerEntryRepository.saveAll(entries);
 		return true;
 	}
