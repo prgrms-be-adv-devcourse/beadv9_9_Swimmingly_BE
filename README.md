@@ -19,20 +19,21 @@ docker compose up -d      # 1. 로컬 DB 실행
 
 로그에 `Started SwimminglyApplication`이 나오면 성공입니다. 주소는 `http://localhost:8080`입니다.
 
-IntelliJ에서는 `app`이나 `user` 같은 하위 폴더가 아니라 **최상위 폴더**를 열고, `app` 모듈의 `SwimminglyApplication`을 실행합니다.
+IntelliJ에서는 `app`이나 `user` 같은 하위 폴더가 아니라 **최상위 폴더**를 엽니다. `app` 모듈의 `SwimminglyApplication` 실행 구성에 환경 변수 `SPRING_PROFILES_ACTIVE=local`을 추가하고 실행합니다. `bootRun`은 `local` 프로파일을 자동으로 사용합니다.
 
 ## 멀티 모듈 이해하기
 
 보통의 Spring 프로젝트는 `src` 폴더 하나에 모든 코드를 넣습니다. 이 프로젝트는 회원, 상품, 주문 같은 도메인마다 폴더를 나누고, 폴더마다 `src`와 `build.gradle`을 따로 둡니다. 이 폴더 하나하나가 **모듈**입니다.
 
 - 모듈은 나뉘어 있어도 **서버는 하나**입니다. `app`이 모든 모듈을 모아 함께 실행합니다.
-- 모듈끼리는 **메서드를 호출**합니다. HTTP로 통신하지 않습니다.
-- 다른 모듈의 코드는 `build.gradle`에 **선언해야만** 쓸 수 있습니다. 그래서 도메인끼리 무분별하게 얽히지 않습니다.
+- 모듈끼리는 `contract`의 **인터페이스로 메서드를 호출**하거나 이벤트를 주고받습니다. HTTP로 통신하지 않습니다.
+- 도메인 모듈은 `common`과 `contract`에만 의존할 수 있습니다. 다른 도메인 모듈을 `build.gradle`에 추가하면 **빌드가 실패**합니다.
 
 ```mermaid
 flowchart LR
     app["app (실행)"] --> domain["도메인 모듈 7개"]
     domain --> common["common (공통)"]
+    domain --> contract["contract (모듈 간 계약)"]
 ```
 
 화살표는 "가져다 쓴다"는 뜻이고, 반대 방향으로는 쓸 수 없습니다.
@@ -49,6 +50,7 @@ flowchart LR
 | `payment` | 결제 |
 | `settlement` | 정산 |
 | `common` | 여러 도메인이 함께 쓰는 코드 (공통 예외, 공통 응답 등) |
+| `contract` | 모듈끼리 주고받는 인터페이스, DTO, 이벤트 타입 |
 | `app` | 실행 클래스와 `application.yml`. 도메인 기능은 넣지 않습니다. |
 
 한 도메인에서만 쓰는 코드는 `common`이 아니라 그 도메인 모듈에 둡니다.
@@ -215,26 +217,46 @@ JSON 문법이나 타입이 잘못된 요청은 필드를 특정할 수 없어 `
 
 ## 따라 하기: 다른 모듈의 코드 사용
 
-`order`에서 `product`의 `ProductService`를 쓰는 예시입니다.
+도메인 모듈끼리는 직접 의존하지 않고 `contract`의 인터페이스로 연결합니다. `order`에서 `product`의 상품 이름을 조회하는 예시입니다.
 
-**1. 사용하는 쪽의 `build.gradle`에 모듈을 추가합니다.** 수정한 뒤 IntelliJ에서 Gradle 새로고침을 누릅니다.
+**1. `contract`에 인터페이스를 만듭니다.** 데이터를 가진 도메인의 이름으로 패키지를 나눕니다.
 
-```groovy
-// order/build.gradle
-dependencies {
-	implementation project(':common')
-	implementation project(':product') // 추가
-	testImplementation testFixtures(project(':common'))
+```java
+// contract/src/main/java/com/swimmingly/contract/product/ProductFacade.java
+package com.swimmingly.contract.product;
+
+public interface ProductFacade {
+
+	String getName(Long productId);
 }
 ```
 
-**2. 평소처럼 주입받아 사용합니다.**
+**2. 데이터를 가진 모듈에서 구현합니다.** 위에서 만든 `ProductService`가 구현하도록 바꿉니다.
+
+```java
+// product/src/main/java/com/swimmingly/product/ProductService.java
+package com.swimmingly.product;
+
+import com.swimmingly.contract.product.ProductFacade;
+import org.springframework.stereotype.Service;
+
+@Service
+public class ProductService implements ProductFacade {
+
+	@Override
+	public String getName(Long productId) {
+		return "상품 " + productId;
+	}
+}
+```
+
+**3. 사용하는 모듈에서 인터페이스를 주입받습니다.** 실행할 때 Spring이 구현체를 연결합니다.
 
 ```java
 // order/src/main/java/com/swimmingly/order/OrderService.java
 package com.swimmingly.order;
 
-import com.swimmingly.product.ProductService;
+import com.swimmingly.contract.product.ProductFacade;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -242,18 +264,18 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class OrderService {
 
-	private final ProductService productService;
+	private final ProductFacade productFacade;
 
 	public String order(Long productId) {
-		return productService.getName(productId) + " 주문 완료";
+		return productFacade.getName(productId) + " 주문 완료";
 	}
 }
 ```
 
 지켜야 할 점은 두 가지입니다.
 
-- **서로 참조하지 않습니다.** `order`가 `product`를 쓰면 `product`는 `order`를 쓸 수 없고, 선언하면 빌드가 실패합니다. 양쪽이 서로 필요하다면 역할을 다시 나누거나 이벤트로 연결합니다.
-- **다른 모듈은 서비스를 통해 사용합니다.** 다른 모듈의 Repository나 엔티티를 직접 쓰지 않습니다. 그래야 한 도메인의 테이블이 바뀌어도 다른 도메인에 영향이 적습니다.
+- **다른 도메인 모듈을 `build.gradle`에 추가하지 않습니다.** 도메인 모듈은 `common`과 `contract`에만 의존할 수 있고, `implementation project(':product')`처럼 추가하면 빌드가 실패합니다.
+- **`contract`에는 인터페이스, DTO, 이벤트 타입만 둡니다.** 엔티티, Repository, 구현 코드는 넣지 않습니다. 그래야 한 도메인의 테이블이 바뀌어도 다른 도메인에 영향이 적습니다.
 
 ## 라이브러리 추가
 
@@ -262,14 +284,16 @@ public class OrderService {
 | 모든 모듈 | 최상위 `build.gradle`의 `subprojects` 안 |
 | 한 모듈 | 그 모듈의 `build.gradle` |
 
-Web, JPA, Validation, Security, AOP, Swagger(springdoc), Lombok과 테스트 라이브러리는 모든 모듈에 이미 들어 있습니다.
+Web, JPA, Validation, Security, AOP, Swagger(springdoc), Lombok과 테스트 라이브러리는 `contract`를 제외한 모든 모듈에 이미 들어 있습니다.
 Spring Boot가 관리하는 라이브러리는 버전을 적지 않습니다.
 
 ## 데이터베이스
 
 - 로컬 DB는 `localhost:5433`이며 DB 이름, 사용자, 비밀번호는 모두 `swimmingly`입니다.
-- 다른 DB를 쓰려면 환경 변수 `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`를 지정합니다.
-- **엔티티를 만들어도 테이블은 자동으로 생기지 않습니다.** 테이블은 Flyway로 관리하기로 했고, 아직 설정 전입니다.
+- 로컬 접속 정보는 `application-local.yml`에 있고 `local` 프로파일에서만 사용합니다. 로컬에서 다른 DB를 쓰려면 환경 변수 `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`를 지정합니다.
+- `local` 프로파일이 아니면 세 환경 변수가 모두 필요합니다. 하나라도 없으면 실행에 실패합니다.
+- **엔티티를 만들어도 테이블은 자동으로 생기지 않습니다.** 테이블을 소유한 모듈의 `src/main/resources/db/migration/<모듈명>/`에 Flyway SQL을 함께 추가합니다. 예: `user/src/main/resources/db/migration/user/V202612281000__create_users.sql` (버전은 `연월일시분`이며 모든 모듈에서 겹치면 안 됩니다)
+- 앱을 실행하면 Flyway가 SQL을 적용한 뒤 Hibernate가 엔티티와 테이블을 대조합니다(`ddl-auto: validate`). 테이블이나 컬럼이 없거나 타입이 다르면 앱이 뜨지 않습니다.
 - `user`와 `order`는 SQL 예약어입니다. 엔티티에 `@Table(name = "users")`, `@Table(name = "orders")`처럼 이름을 지정합니다.
 
 ```bash
@@ -296,11 +320,11 @@ PostgreSQL에서만 동작하는 쿼리는 H2에서 실패할 수 있으니 `app
 
 | 증상 | 확인할 것 |
 | --- | --- |
-| 다른 모듈의 클래스를 import할 수 없음 | 사용하는 모듈의 `build.gradle`에 `implementation project(':모듈명')`이 있는지 확인하고 Gradle을 새로고침합니다. |
-| `Circular dependency` 오류로 빌드 실패 | 두 모듈이 서로를 참조하고 있습니다. 한쪽 의존성을 제거합니다. |
+| 다른 모듈의 클래스를 import할 수 없음 | 도메인 모듈끼리는 직접 쓸 수 없습니다. `contract`에 인터페이스가 있는지 확인합니다. |
+| `모듈 경계 위반` 오류로 빌드 실패 | 오류에 나온 의존성을 `build.gradle`에서 제거하고 `contract`로 연동합니다. |
 | API가 404 | 패키지가 `com.swimmingly.<모듈명>`으로 시작하는지 확인합니다. |
 | API가 401 | 로그인이 필요합니다. 위의 `curl -u` 예시를 참고합니다. |
-| 실행할 때 DB 연결 실패 | Docker가 켜져 있는지, `docker compose up -d`를 실행했는지 확인합니다. |
+| 실행할 때 DB 연결 실패 | IntelliJ라면 실행 구성에 `SPRING_PROFILES_ACTIVE=local`이 있는지, Docker가 켜져 있는지, `docker compose up -d`를 실행했는지 확인합니다. |
 | `app` 테스트만 실패 | Docker가 켜져 있는지 확인합니다. |
 
 ## 새 도메인 모듈 추가

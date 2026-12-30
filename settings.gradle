@@ -5,6 +5,7 @@ include 'app'
 
 // 공통 모듈
 include 'common'
+include 'contract'
 
 // 도메인 모듈
 include 'user'
