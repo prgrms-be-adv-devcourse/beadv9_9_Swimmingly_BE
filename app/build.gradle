@@ -23,6 +23,11 @@ dependencies {
 	testImplementation 'org.testcontainers:testcontainers-postgresql'
 }
 
+// bootRun은 로컬 개발용이므로 application-local.yml을 사용합니다.
+tasks.named('bootRun') {
+	systemProperty 'spring.profiles.active', 'local'
+}
+
 // 실행 가능한 jar만 만듭니다.
 tasks.named('jar') {
 	enabled = false
