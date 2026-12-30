@@ -51,7 +51,7 @@ public class LedgerRecordService {
 		List<LedgerEntry> entries = command.lines().stream()
 				.map(line -> createEntry(transactionId, accountIds.get(AccountKey.from(line)), line))
 				.toList();
-        
+
         // 4. 기록 저장
 		ledgerEntryRepository.saveAll(entries);
 		return true;
