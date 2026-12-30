@@ -41,7 +41,8 @@ docker compose down                    # 데이터 볼륨을 유지하고 로컬
 | `contract` | Facade 인터페이스, 모듈 간 DTO와 이벤트 타입만 둔다. |
 | `auth` / `user` | `auth`는 로그인·인증·인가와 보안 설정, `user`는 구매자·판매자 정보를 담당한다. |
 | `product` / `drop` / `auction` | 상품과 일반 판매, 드롭 판매, 경매를 각각 담당한다. |
-| `order` / `payment` / `settlement` | 주문, 결제, 정산을 각각 담당한다. 원장의 소속은 모듈명으로 추정하지 말고 실제 코드와 팀 결정을 확인한다. |
+| `order` / `payment` | 주문과 결제를 각각 담당한다. |
+| `settlement` | 원장(회원 예치금 잔액 포함), 정산, 대사를 담당한다. |
 
 ### 채택한 설계와 현재 구현 확인
 
