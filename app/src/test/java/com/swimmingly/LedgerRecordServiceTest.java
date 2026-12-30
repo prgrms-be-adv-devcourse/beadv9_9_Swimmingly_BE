@@ -36,6 +36,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 class LedgerRecordServiceTest {
 
 	private static final AtomicLong USER_ID_SEQUENCE = new AtomicLong(1_000);
+	private static final AtomicLong ATTEMPT_ID_SEQUENCE = new AtomicLong(1_000);
+	private static final Long PAYMENT_ID = 2L;
 
 	@Autowired
 	private LedgerRecordService ledgerRecordService;
@@ -103,9 +105,10 @@ class LedgerRecordServiceTest {
 	@DisplayName("예치금으로 결제하면 잔액을 줄이고 상품 금액과 배송비를 나눠 보관한다")
 	void payWithDeposit() {
 		ledgerRecordService.record(charge(newKey(), 10_000));
-		String key = newKey();
+		Long attemptId = newAttemptId();
+		String key = paymentKey(attemptId);
 
-		boolean recorded = ledgerRecordService.record(payment(key, 4_000, 3_000));
+		boolean recorded = ledgerRecordService.record(payment(attemptId, 4_000, 3_000));
 
 		assertThat(recorded).isTrue();
 		assertThat(balance()).isEqualTo(3_000);
@@ -138,16 +141,17 @@ class LedgerRecordServiceTest {
 	@DisplayName("잔액이 부족하면 아무것도 남지 않고, 충전한 뒤 같은 멱등키로 다시 결제할 수 있다")
 	void insufficientBalance() {
 		ledgerRecordService.record(charge(newKey(), 6_999));
-		String key = newKey();
+		Long attemptId = newAttemptId();
+		String key = paymentKey(attemptId);
 
-		assertInsufficientBalance(payment(key, 4_000, 3_000));
+		assertInsufficientBalance(payment(attemptId, 4_000, 3_000));
 		assertThat(balance()).isEqualTo(6_999);
 		assertThat(countTransactions(key)).isZero();
 		assertThat(countUserEntries()).isEqualTo(1);
 
 		ledgerRecordService.record(charge(newKey(), 1));
 
-		assertThat(ledgerRecordService.record(payment(key, 4_000, 3_000))).isTrue();
+		assertThat(ledgerRecordService.record(payment(attemptId, 4_000, 3_000))).isTrue();
 		assertThat(balance()).isZero();
 		assertThat(findEntries(key)).hasSize(3);
 	}
@@ -155,14 +159,41 @@ class LedgerRecordServiceTest {
 	@Test
 	@DisplayName("충전한 적 없는 회원이 결제하면 잔액 부족이고 계정도 남지 않는다")
 	void insufficientBalanceWithoutBalanceRow() {
-		String key = newKey();
+		Long attemptId = newAttemptId();
+		String key = paymentKey(attemptId);
 
-		assertInsufficientBalance(payment(key, 4_000, 3_000));
+		assertInsufficientBalance(payment(attemptId, 4_000, 3_000));
 
 		assertThat(countTransactions(key)).isZero();
 		assertThat(jdbcTemplate.queryForObject(
 				"SELECT count(*) FROM ledger_account WHERE account_type = 'DEPOSIT' AND owner_id = ?",
 				Long.class, userId)).isZero();
+	}
+
+	@Test
+	@DisplayName("결제를 되돌리고 같은 결제를 다시 시도하면 잔액은 한 번만 줄고 거래는 시도별로 구분된다")
+	void retryPayment() {
+		ledgerRecordService.record(charge(newKey(), 10_000));
+		Long firstAttemptId = newAttemptId();
+		Long secondAttemptId = newAttemptId();
+
+		assertThat(ledgerRecordService.record(payment(firstAttemptId, 4_000, 3_000))).isTrue();
+		assertThat(balance()).isEqualTo(3_000);
+		assertThat(ledgerRecordService.record(paymentRevert(firstAttemptId, 4_000, 3_000))).isTrue();
+		assertThat(balance()).isEqualTo(10_000);
+		assertThat(ledgerRecordService.record(payment(secondAttemptId, 4_000, 3_000))).isTrue();
+
+		assertThat(balance()).isEqualTo(3_000);
+		List<String> keys = List.of(paymentKey(firstAttemptId), paymentRevertKey(firstAttemptId),
+				paymentKey(secondAttemptId));
+		assertThat(keys).extracting(this::findTransaction).containsExactly(
+				new Transaction("PAYMENT", "PAYMENT_ATTEMPT", firstAttemptId, PAYMENT_ID),
+				new Transaction("PAYMENT_REVERT", "PAYMENT_ATTEMPT", firstAttemptId, PAYMENT_ID),
+				new Transaction("PAYMENT", "PAYMENT_ATTEMPT", secondAttemptId, PAYMENT_ID));
+		assertThat(keys).allSatisfy(key -> {
+			assertThat(findEntries(key)).hasSize(3);
+			assertSumIsZero(key);
+		});
 	}
 
 	@Test
@@ -231,13 +262,13 @@ class LedgerRecordServiceTest {
 				.build();
 	}
 
-	private LedgerRecordCommand payment(String key, long itemAmount, long shippingFee) {
+	private LedgerRecordCommand payment(Long attemptId, long itemAmount, long shippingFee) {
 		return LedgerRecordCommand.builder()
 				.txType(LedgerTxType.PAYMENT)
-				.idempotencyKey(key)
-				.refType(LedgerRefType.PAYMENT)
-				.refId(2L)
-				.paymentId(2L)
+				.idempotencyKey(paymentKey(attemptId))
+				.refType(LedgerRefType.PAYMENT_ATTEMPT)
+				.refId(attemptId)
+				.paymentId(PAYMENT_ID)
 				.orderNo("ORDER-1")
 				.description("예치금 결제")
 				.occurredAt(Instant.now())
@@ -245,6 +276,23 @@ class LedgerRecordServiceTest {
 						new Line(AccountType.DEPOSIT, userId, -(itemAmount + shippingFee), null, null),
 						new Line(AccountType.ESCROW, 0L, itemAmount, 10L, null),
 						new Line(AccountType.ESCROW, 0L, shippingFee, null, 20L)))
+				.build();
+	}
+
+	private LedgerRecordCommand paymentRevert(Long attemptId, long itemAmount, long shippingFee) {
+		return LedgerRecordCommand.builder()
+				.txType(LedgerTxType.PAYMENT_REVERT)
+				.idempotencyKey(paymentRevertKey(attemptId))
+				.refType(LedgerRefType.PAYMENT_ATTEMPT)
+				.refId(attemptId)
+				.paymentId(PAYMENT_ID)
+				.orderNo("ORDER-1")
+				.description("예치금 결제 되돌리기")
+				.occurredAt(Instant.now())
+				.lines(List.of(
+						new Line(AccountType.ESCROW, 0L, -itemAmount, 10L, null),
+						new Line(AccountType.ESCROW, 0L, -shippingFee, null, 20L),
+						new Line(AccountType.DEPOSIT, userId, itemAmount + shippingFee, null, null)))
 				.build();
 	}
 
@@ -281,6 +329,13 @@ class LedgerRecordServiceTest {
 				""", Long.class, userId);
 	}
 
+	private Transaction findTransaction(String key) {
+		return jdbcTemplate.queryForObject("""
+				SELECT tx_type, ref_type, ref_id, payment_id FROM ledger_transaction WHERE idempotency_key = ?
+				""", (rs, rowNum) -> new Transaction(rs.getString("tx_type"), rs.getString("ref_type"),
+				rs.getLong("ref_id"), rs.getObject("payment_id", Long.class)), key);
+	}
+
 	private List<Entry> findEntries(String key) {
 		return jdbcTemplate.query("""
 				SELECT a.account_type, a.owner_id, e.amount, e.balance_after, e.order_item_id, e.shipping_group_id
@@ -296,6 +351,21 @@ class LedgerRecordServiceTest {
 
 	private static String newKey() {
 		return "test-" + UUID.randomUUID();
+	}
+
+	private static Long newAttemptId() {
+		return ATTEMPT_ID_SEQUENCE.incrementAndGet();
+	}
+
+	private static String paymentKey(Long attemptId) {
+		return "PAYMENT:" + attemptId + ":DEPOSIT";
+	}
+
+	private static String paymentRevertKey(Long attemptId) {
+		return "PAYMENT_REVERT:" + attemptId;
+	}
+
+	private record Transaction(String txType, String refType, Long refId, Long paymentId) {
 	}
 
 	private record Entry(String accountType, Long ownerId, long amount, Long balanceAfter, Long orderItemId,

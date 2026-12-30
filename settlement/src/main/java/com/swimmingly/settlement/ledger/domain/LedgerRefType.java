@@ -6,6 +6,7 @@ package com.swimmingly.settlement.ledger.domain;
 public enum LedgerRefType {
 
 	PAYMENT,
+	PAYMENT_ATTEMPT,
 	REFUND,
 	ORDER_ITEM,
 	SHIPPING_GROUP,

@@ -41,6 +41,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 class LedgerRecordServiceConcurrencyTest {
 
 	private static final AtomicLong USER_ID_SEQUENCE = new AtomicLong(1_000_000);
+	private static final AtomicLong ATTEMPT_ID_SEQUENCE = new AtomicLong(1_000_000);
 	private static final long TIMEOUT_SECONDS = 30;
 
 	@Autowired
@@ -75,10 +76,13 @@ class LedgerRecordServiceConcurrencyTest {
 	void concurrentPayments() throws Exception {
 		String chargeKey = newKey();
 		assertThat(ledgerRecordService.record(charge(chargeKey, 10_000))).isTrue();
-		String firstKey = newKey();
-		String secondKey = newKey();
+		Long firstAttemptId = ATTEMPT_ID_SEQUENCE.incrementAndGet();
+		Long secondAttemptId = ATTEMPT_ID_SEQUENCE.incrementAndGet();
+		String firstKey = paymentKey(firstAttemptId);
+		String secondKey = paymentKey(secondAttemptId);
 
-		List<Result> results = recordConcurrently(List.of(payment(firstKey, 10_000), payment(secondKey, 10_000)));
+		List<Result> results = recordConcurrently(
+				List.of(payment(firstAttemptId, 10_000), payment(secondAttemptId, 10_000)));
 
 		assertThat(results).filteredOn(Result::recorded).hasSize(1);
 		assertThat(results).filteredOn(result -> !result.recorded())
@@ -183,12 +187,12 @@ class LedgerRecordServiceConcurrencyTest {
 				.build();
 	}
 
-	private LedgerRecordCommand payment(String key, long amount) {
+	private LedgerRecordCommand payment(Long attemptId, long amount) {
 		return LedgerRecordCommand.builder()
 				.txType(LedgerTxType.PAYMENT)
-				.idempotencyKey(key)
-				.refType(LedgerRefType.PAYMENT)
-				.refId(2L)
+				.idempotencyKey(paymentKey(attemptId))
+				.refType(LedgerRefType.PAYMENT_ATTEMPT)
+				.refId(attemptId)
 				.occurredAt(Instant.now())
 				.lines(List.of(
 						new Line(AccountType.DEPOSIT, userId, -amount, null, null),
@@ -208,6 +212,10 @@ class LedgerRecordServiceConcurrencyTest {
 
 	private static String newKey() {
 		return "concurrency-" + UUID.randomUUID();
+	}
+
+	private static String paymentKey(Long attemptId) {
+		return "PAYMENT:" + attemptId + ":DEPOSIT";
 	}
 
 	private record Result(boolean recorded, Throwable error) {
