@@ -269,7 +269,8 @@ Spring Boot가 관리하는 라이브러리는 버전을 적지 않습니다.
 
 - 로컬 DB는 `localhost:5433`이며 DB 이름, 사용자, 비밀번호는 모두 `swimmingly`입니다.
 - 다른 DB를 쓰려면 환경 변수 `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`를 지정합니다.
-- **엔티티를 만들어도 테이블은 자동으로 생기지 않습니다.** 테이블은 Flyway로 관리하기로 했고, 아직 설정 전입니다.
+- **엔티티를 만들어도 테이블은 자동으로 생기지 않습니다.** 테이블을 소유한 모듈의 `src/main/resources/db/migration/<모듈명>/`에 Flyway SQL을 함께 추가합니다. 예: `user/src/main/resources/db/migration/user/V202612281000__create_users.sql` (버전은 `연월일시분`이며 모든 모듈에서 겹치면 안 됩니다)
+- 앱을 실행하면 Flyway가 SQL을 적용한 뒤 Hibernate가 엔티티와 테이블을 대조합니다(`ddl-auto: validate`). 테이블이나 컬럼이 없거나 타입이 다르면 앱이 뜨지 않습니다.
 - `user`와 `order`는 SQL 예약어입니다. 엔티티에 `@Table(name = "users")`, `@Table(name = "orders")`처럼 이름을 지정합니다.
 
 ```bash

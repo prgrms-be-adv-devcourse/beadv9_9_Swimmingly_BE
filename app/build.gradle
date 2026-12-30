@@ -12,6 +12,8 @@ dependencies {
 	implementation project(':payment')
 	implementation project(':settlement')
 
+	implementation 'org.springframework.boot:spring-boot-starter-flyway'
+	runtimeOnly 'org.flywaydb:flyway-database-postgresql'
 	runtimeOnly 'org.postgresql:postgresql'
 	// 개발할 때만 쓰며 배포 jar에는 포함되지 않습니다.
 	developmentOnly 'org.springframework.boot:spring-boot-devtools'
