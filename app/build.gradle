@@ -4,6 +4,7 @@ plugins {
 
 dependencies {
 	implementation project(':common')
+	implementation project(':auth')
 	implementation project(':user')
 	implementation project(':auction')
 	implementation project(':drop')
