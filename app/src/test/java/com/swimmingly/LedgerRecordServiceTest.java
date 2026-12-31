@@ -6,10 +6,11 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import com.swimmingly.common.exception.GeneralException;
 import com.swimmingly.settlement.ledger.application.LedgerRecordCommand;
-import com.swimmingly.settlement.ledger.application.LedgerRecordCommand.Line;
 import com.swimmingly.settlement.ledger.application.LedgerRecordService;
 import com.swimmingly.settlement.ledger.domain.AccountType;
 import com.swimmingly.settlement.ledger.domain.LedgerErrorStatus;
+import com.swimmingly.settlement.ledger.domain.LedgerLine;
+import com.swimmingly.settlement.ledger.domain.LedgerLines;
 import com.swimmingly.settlement.ledger.domain.LedgerRefType;
 import com.swimmingly.settlement.ledger.domain.LedgerTxType;
 import java.sql.Connection;
@@ -213,9 +214,9 @@ class LedgerRecordServiceTest {
 				.orderNo(null)
 				.description(null)
 				.occurredAt(Instant.now())
-				.lines(List.of(
-						new Line(AccountType.SELLER_PAYABLE, sellerId, -9_000, null, null),
-						new Line(AccountType.PAID_OUT, sellerId, 9_000, null, null)))
+				.lines(new LedgerLines(List.of(
+						new LedgerLine(AccountType.SELLER_PAYABLE, sellerId, -9_000, null, null),
+						new LedgerLine(AccountType.PAID_OUT, sellerId, 9_000, null, null))))
 				.build());
 
 		assertThat(recorded).isTrue();
@@ -256,9 +257,9 @@ class LedgerRecordServiceTest {
 				.refType(LedgerRefType.PAYMENT)
 				.refId(1L)
 				.occurredAt(Instant.now())
-				.lines(List.of(
-						new Line(AccountType.PG_PENDING, 0L, -amount, null, null),
-						new Line(AccountType.DEPOSIT, userId, amount, null, null)))
+				.lines(new LedgerLines(List.of(
+						new LedgerLine(AccountType.PG_PENDING, 0L, -amount, null, null),
+						new LedgerLine(AccountType.DEPOSIT, userId, amount, null, null))))
 				.build();
 	}
 
@@ -272,10 +273,10 @@ class LedgerRecordServiceTest {
 				.orderNo("ORDER-1")
 				.description("예치금 결제")
 				.occurredAt(Instant.now())
-				.lines(List.of(
-						new Line(AccountType.DEPOSIT, userId, -(itemAmount + shippingFee), null, null),
-						new Line(AccountType.ESCROW, 0L, itemAmount, 10L, null),
-						new Line(AccountType.ESCROW, 0L, shippingFee, null, 20L)))
+				.lines(new LedgerLines(List.of(
+						new LedgerLine(AccountType.DEPOSIT, userId, -(itemAmount + shippingFee), null, null),
+						new LedgerLine(AccountType.ESCROW, 0L, itemAmount, 10L, null),
+						new LedgerLine(AccountType.ESCROW, 0L, shippingFee, null, 20L))))
 				.build();
 	}
 
@@ -289,10 +290,10 @@ class LedgerRecordServiceTest {
 				.orderNo("ORDER-1")
 				.description("예치금 결제 되돌리기")
 				.occurredAt(Instant.now())
-				.lines(List.of(
-						new Line(AccountType.ESCROW, 0L, -itemAmount, 10L, null),
-						new Line(AccountType.ESCROW, 0L, -shippingFee, null, 20L),
-						new Line(AccountType.DEPOSIT, userId, itemAmount + shippingFee, null, null)))
+				.lines(new LedgerLines(List.of(
+						new LedgerLine(AccountType.ESCROW, 0L, -itemAmount, 10L, null),
+						new LedgerLine(AccountType.ESCROW, 0L, -shippingFee, null, 20L),
+						new LedgerLine(AccountType.DEPOSIT, userId, itemAmount + shippingFee, null, null))))
 				.build();
 	}
 

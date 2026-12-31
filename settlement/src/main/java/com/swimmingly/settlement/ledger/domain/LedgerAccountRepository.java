@@ -1,23 +1,13 @@
 package com.swimmingly.settlement.ledger.domain;
 
 import java.util.Optional;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Modifying;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
 
-public interface LedgerAccountRepository extends JpaRepository<LedgerAccount, Long> {
+public interface LedgerAccountRepository {
 
 	Optional<LedgerAccount> findByAccountTypeAndOwnerId(AccountType accountType, Long ownerId);
 
 	/**
-	 * 같은 계정이 이미 있으면 저장하지 않고 0을 반환합니다.
+	 * 같은 계정이 이미 있으면 저장하지 않습니다. 전달한 객체에는 ID가 채워지지 않으므로 다시 조회해서 사용합니다.
 	 */
-	@Modifying
-	@Query(value = """
-			INSERT INTO ledger_account (account_type, owner_id)
-			VALUES (:accountType, :ownerId)
-			ON CONFLICT (account_type, owner_id) DO NOTHING
-			""", nativeQuery = true)
-	int insertIfAbsent(@Param("accountType") String accountType, @Param("ownerId") Long ownerId);
+	void saveIfAbsent(LedgerAccount account);
 }

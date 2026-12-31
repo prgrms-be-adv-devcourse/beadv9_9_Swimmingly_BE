@@ -10,5 +10,15 @@ public enum AccountType {
 	PG_PENDING,
 	SELLER_PAYABLE,
 	PLATFORM_FEE,
-	PAID_OUT
+	PAID_OUT;
+
+	/**
+	 * 소유자가 없는 시스템 계정이면 true. 시스템 계정은 마이그레이션에서 만듭니다.
+	 */
+	public boolean isSystemAccount() {
+		return switch (this) {
+			case ESCROW, PG_PENDING, PLATFORM_FEE -> true;
+			case DEPOSIT, SELLER_PAYABLE, PAID_OUT -> false;
+		};
+	}
 }

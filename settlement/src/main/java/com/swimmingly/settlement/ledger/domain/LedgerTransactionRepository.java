@@ -1,30 +1,16 @@
 package com.swimmingly.settlement.ledger.domain;
 
-import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Modifying;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
 
-public interface LedgerTransactionRepository extends JpaRepository<LedgerTransaction, Long> {
+public interface LedgerTransactionRepository {
 
 	/**
-	 * 같은 멱등키의 거래가 이미 있으면 저장하지 않고 0을 반환합니다.
+	 * 거래를 저장합니다. 전달한 객체에는 ID가 채워지지 않으므로 반환값을 사용합니다.
+	 *
+	 * @return 새로 저장하면 거래 ID, 같은 멱등키의 거래가 이미 있으면 empty
 	 */
-	@Modifying
-	@Query(value = """
-			INSERT INTO ledger_transaction
-				(tx_type, idempotency_key, ref_type, ref_id, payment_id, order_no, description, occurred_at)
-			VALUES
-				(:txType, :idempotencyKey, :refType, :refId, :paymentId, :orderNo, :description, :occurredAt)
-			ON CONFLICT (idempotency_key) DO NOTHING
-			""", nativeQuery = true)
-	int insertIfAbsent(@Param("txType") String txType, @Param("idempotencyKey") String idempotencyKey,
-			@Param("refType") String refType, @Param("refId") Long refId, @Param("paymentId") Long paymentId,
-			@Param("orderNo") String orderNo, @Param("description") String description,
-			@Param("occurredAt") Instant occurredAt);
+	Optional<Long> saveIfAbsent(LedgerTransaction transaction);
 
-	@Query("SELECT t.id FROM LedgerTransaction t WHERE t.idempotencyKey = :idempotencyKey")
-	Optional<Long> findIdByIdempotencyKey(@Param("idempotencyKey") String idempotencyKey);
+	void saveEntries(List<LedgerEntry> entries);
 }

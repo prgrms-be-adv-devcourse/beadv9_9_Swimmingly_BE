@@ -4,10 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.swimmingly.common.exception.GeneralException;
 import com.swimmingly.settlement.ledger.application.LedgerRecordCommand;
-import com.swimmingly.settlement.ledger.application.LedgerRecordCommand.Line;
 import com.swimmingly.settlement.ledger.application.LedgerRecordService;
 import com.swimmingly.settlement.ledger.domain.AccountType;
 import com.swimmingly.settlement.ledger.domain.LedgerErrorStatus;
+import com.swimmingly.settlement.ledger.domain.LedgerLine;
+import com.swimmingly.settlement.ledger.domain.LedgerLines;
 import com.swimmingly.settlement.ledger.domain.LedgerRefType;
 import com.swimmingly.settlement.ledger.domain.LedgerTxType;
 import java.time.Instant;
@@ -181,9 +182,9 @@ class LedgerRecordServiceConcurrencyTest {
 				.refType(LedgerRefType.PAYMENT)
 				.refId(1L)
 				.occurredAt(Instant.now())
-				.lines(List.of(
-						new Line(AccountType.PG_PENDING, 0L, -amount, null, null),
-						new Line(AccountType.DEPOSIT, userId, amount, null, null)))
+				.lines(new LedgerLines(List.of(
+						new LedgerLine(AccountType.PG_PENDING, 0L, -amount, null, null),
+						new LedgerLine(AccountType.DEPOSIT, userId, amount, null, null))))
 				.build();
 	}
 
@@ -194,9 +195,9 @@ class LedgerRecordServiceConcurrencyTest {
 				.refType(LedgerRefType.PAYMENT_ATTEMPT)
 				.refId(attemptId)
 				.occurredAt(Instant.now())
-				.lines(List.of(
-						new Line(AccountType.DEPOSIT, userId, -amount, null, null),
-						new Line(AccountType.ESCROW, 0L, amount, 10L, null)))
+				.lines(new LedgerLines(List.of(
+						new LedgerLine(AccountType.DEPOSIT, userId, -amount, null, null),
+						new LedgerLine(AccountType.ESCROW, 0L, amount, 10L, null))))
 				.build();
 	}
 
