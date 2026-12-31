@@ -16,24 +16,24 @@ import java.util.HexFormat;
 @Profile("!prod")
 public class FakeIdentityVerifier implements IdentityVerifier {
 
-    @Override
-    public VerifiedIdentity verify(String receiptId){
+	@Override
+	public VerifiedIdentity verify(String receiptId){
 
-        // receiptId를 받으면 본인인증을 통과한 것처럼 회원 정보 돌려줌 (임시용)
-        return new VerifiedIdentity(
-                "홍길동",
-                "01012345678",
-                LocalDate.of(2000, 1, 1),
-                sha256(receiptId));     // receiptId에 따라 값 달라짐
-    }
+		// receiptId를 받으면 본인인증을 통과한 것처럼 회원 정보 돌려줌 (임시용)
+		return new VerifiedIdentity(
+				"홍길동",
+				"01012345678",
+				LocalDate.of(2000, 1, 1),
+				sha256(receiptId));     // receiptId에 따라 값 달라짐
+	}
 
-    private String sha256(String value){
-        try{
-            byte[] hash = MessageDigest.getInstance("SHA-256")
-                    .digest(value.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(hash);
-        }catch (NoSuchAlgorithmException e){
-            throw new IllegalStateException(e);
-        }
-    }
+	private String sha256(String value){
+		try{
+			byte[] hash = MessageDigest.getInstance("SHA-256")
+					.digest(value.getBytes(StandardCharsets.UTF_8));
+			return HexFormat.of().formatHex(hash);
+		}catch (NoSuchAlgorithmException e){
+			throw new IllegalStateException(e);
+		}
+	}
 }
