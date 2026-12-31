@@ -1,9 +1,9 @@
-package com.swimmingly.settlement.ledger.application;
+package com.swimmingly.settlement.ledger.application.dto;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
-import com.swimmingly.settlement.ledger.application.LedgerRecordCommand.LedgerRecordCommandBuilder;
+import com.swimmingly.settlement.ledger.application.dto.LedgerRecordCommand.LedgerRecordCommandBuilder;
 import com.swimmingly.settlement.ledger.domain.AccountType;
 import com.swimmingly.settlement.ledger.domain.LedgerLine;
 import com.swimmingly.settlement.ledger.domain.LedgerLines;

@@ -1,6 +1,8 @@
 package com.swimmingly.settlement.ledger.application;
 
 import com.swimmingly.common.exception.GeneralException;
+import com.swimmingly.settlement.ledger.application.dto.LedgerRecordCommand;
+import com.swimmingly.settlement.ledger.application.dto.LedgerRecordResult;
 import com.swimmingly.settlement.ledger.domain.AccountType;
 import com.swimmingly.settlement.ledger.domain.DepositBalance;
 import com.swimmingly.settlement.ledger.domain.DepositBalanceRepository;

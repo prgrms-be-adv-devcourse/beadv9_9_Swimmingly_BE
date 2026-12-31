@@ -3,9 +3,9 @@ package com.swimmingly;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.swimmingly.common.exception.GeneralException;
-import com.swimmingly.settlement.ledger.application.LedgerRecordCommand;
-import com.swimmingly.settlement.ledger.application.LedgerRecordResult;
 import com.swimmingly.settlement.ledger.application.LedgerRecordService;
+import com.swimmingly.settlement.ledger.application.dto.LedgerRecordCommand;
+import com.swimmingly.settlement.ledger.application.dto.LedgerRecordResult;
 import com.swimmingly.settlement.ledger.domain.AccountType;
 import com.swimmingly.settlement.ledger.domain.LedgerErrorStatus;
 import com.swimmingly.settlement.ledger.domain.LedgerLine;

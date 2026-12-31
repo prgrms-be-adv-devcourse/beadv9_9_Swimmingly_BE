@@ -1,4 +1,4 @@
-package com.swimmingly.settlement.ledger.application;
+package com.swimmingly.settlement.ledger.application.dto;
 
 import com.swimmingly.settlement.ledger.domain.LedgerLines;
 import com.swimmingly.settlement.ledger.domain.LedgerRefType;

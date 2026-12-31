@@ -1,4 +1,4 @@
-package com.swimmingly.settlement.ledger.application;
+package com.swimmingly.settlement.ledger.application.dto;
 
 /**
  * 원장 기록 결과.
