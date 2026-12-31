@@ -3,7 +3,7 @@ package com.swimmingly.user.application;
 import com.swimmingly.common.exception.GeneralException;
 import com.swimmingly.contract.user.dto.UserCreateRequest;
 import com.swimmingly.contract.user.UserFacade;
-import com.swimmingly.user.domain.exception.UserErrorCode;
+import com.swimmingly.user.domain.exception.UserErrorStatus;
 import com.swimmingly.user.domain.model.User;
 import com.swimmingly.user.domain.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -21,10 +21,10 @@ public class UserService implements UserFacade {
     public Long createUser(UserCreateRequest request){
 
         if(userRepository.existsByNickname(request.nickname())){
-            throw new GeneralException(UserErrorCode.DUPLICATE_NICKNAME);
+            throw new GeneralException(UserErrorStatus.DUPLICATE_NICKNAME);
         }
         if(userRepository.existsByDiHash(request.diHash())){
-            throw new GeneralException(UserErrorCode.ALREADY_REGISTERED);
+            throw new GeneralException(UserErrorStatus.ALREADY_REGISTERED);
         }
 
         User user = User.create(

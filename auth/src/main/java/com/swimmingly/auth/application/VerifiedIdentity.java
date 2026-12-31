@@ -9,4 +9,5 @@ public record VerifiedIdentity(
         LocalDate birthDate,
         String diHash
 ) {
+
 }

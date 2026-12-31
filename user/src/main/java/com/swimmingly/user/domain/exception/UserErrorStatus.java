@@ -1,15 +1,17 @@
-package com.swimmingly.auth.domain.exception;
+package com.swimmingly.user.domain.exception;
 
 import com.swimmingly.common.response.ErrorCode;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 
+
 @Getter
 @RequiredArgsConstructor
-public enum AuthErrorCode implements ErrorCode {
+public enum UserErrorStatus implements ErrorCode {
 
-    DUPLICATE_LOGIN_ID(HttpStatus.CONFLICT, "AUTH-001", "이미 사용 중인 아이디입니다.");
+    DUPLICATE_NICKNAME(HttpStatus.CONFLICT, "USER-001", "이미 사용 중인 닉네임입니다."),
+    ALREADY_REGISTERED(HttpStatus.CONFLICT, "USER-002", "이미 가입된 회원입니다.");
 
     private final HttpStatus httpStatus;
     private final String code;
