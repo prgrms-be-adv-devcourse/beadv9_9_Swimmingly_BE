@@ -44,4 +44,14 @@ public class LocalAccount {
 	@UpdateTimestamp
 	@Column(nullable = false)
 	private Instant updatedAt;
+
+	// passwordHash에는 암호화된 값만 입력
+	public static LocalAccount create(Long userId, String loginId, String passwordHash){
+		LocalAccount localAccount = new LocalAccount();
+		localAccount.userId = userId;
+		localAccount.loginId = loginId;
+		localAccount.passwordHash = passwordHash;
+
+		return localAccount;
+	}
 }
