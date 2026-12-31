@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.swimmingly.common.exception.GeneralException;
 import com.swimmingly.settlement.ledger.application.LedgerRecordCommand;
+import com.swimmingly.settlement.ledger.application.LedgerRecordResult;
 import com.swimmingly.settlement.ledger.application.LedgerRecordService;
 import com.swimmingly.settlement.ledger.domain.AccountType;
 import com.swimmingly.settlement.ledger.domain.LedgerErrorStatus;
@@ -68,6 +69,7 @@ class LedgerRecordServiceConcurrencyTest {
 		assertThat(results).extracting(Result::error).containsOnlyNulls();
 		assertThat(results).hasSize(100).filteredOn(Result::recorded).hasSize(1);
 		assertThat(countTransactions(key)).isEqualTo(1);
+		assertThat(results).extracting(Result::transactionId).containsOnly(findTransactionId(key));
 		assertThat(balance()).isEqualTo(10_000);
 		assertLedgerMatches(key);
 	}
@@ -76,7 +78,7 @@ class LedgerRecordServiceConcurrencyTest {
 	@DisplayName("잔액만큼의 결제 2건이 동시에 오면 1건만 성공하고 나머지는 잔액 부족이다")
 	void concurrentPayments() throws Exception {
 		String chargeKey = newKey();
-		assertThat(ledgerRecordService.record(charge(chargeKey, 10_000))).isTrue();
+		assertThat(ledgerRecordService.record(charge(chargeKey, 10_000)).recorded()).isTrue();
 		Long firstAttemptId = ATTEMPT_ID_SEQUENCE.incrementAndGet();
 		Long secondAttemptId = ATTEMPT_ID_SEQUENCE.incrementAndGet();
 		String firstKey = paymentKey(firstAttemptId);
@@ -125,7 +127,7 @@ class LedgerRecordServiceConcurrencyTest {
 		CountDownLatch start = new CountDownLatch(1);
 		ExecutorService executor = Executors.newFixedThreadPool(commands.size());
 		try {
-			List<Future<Boolean>> futures = new ArrayList<>();
+			List<Future<LedgerRecordResult>> futures = new ArrayList<>();
 			for (LedgerRecordCommand command : commands) {
 				futures.add(executor.submit(() -> {
 					ready.countDown();
@@ -138,7 +140,7 @@ class LedgerRecordServiceConcurrencyTest {
 
 			long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(TIMEOUT_SECONDS);
 			List<Result> results = new ArrayList<>();
-			for (Future<Boolean> future : futures) {
+			for (Future<LedgerRecordResult> future : futures) {
 				results.add(getResult(future, deadline - System.nanoTime()));
 			}
 			return results;
@@ -147,11 +149,12 @@ class LedgerRecordServiceConcurrencyTest {
 		}
 	}
 
-	private Result getResult(Future<Boolean> future, long timeoutNanos) throws Exception {
+	private Result getResult(Future<LedgerRecordResult> future, long timeoutNanos) throws Exception {
 		try {
-			return new Result(future.get(timeoutNanos, TimeUnit.NANOSECONDS), null);
+			LedgerRecordResult result = future.get(timeoutNanos, TimeUnit.NANOSECONDS);
+			return new Result(result.transactionId(), result.recorded(), null);
 		} catch (ExecutionException e) {
-			return new Result(false, e.getCause());
+			return new Result(null, false, e.getCause());
 		}
 	}
 
@@ -211,6 +214,11 @@ class LedgerRecordServiceConcurrencyTest {
 				Long.class, key);
 	}
 
+	private Long findTransactionId(String key) {
+		return jdbcTemplate.queryForObject("SELECT id FROM ledger_transaction WHERE idempotency_key = ?", Long.class,
+				key);
+	}
+
 	private static String newKey() {
 		return "concurrency-" + UUID.randomUUID();
 	}
@@ -219,6 +227,6 @@ class LedgerRecordServiceConcurrencyTest {
 		return "PAYMENT:" + attemptId + ":DEPOSIT";
 	}
 
-	private record Result(boolean recorded, Throwable error) {
+	private record Result(Long transactionId, boolean recorded, Throwable error) {
 	}
 }

@@ -32,14 +32,14 @@ public class LedgerRecordService {
 	private final DepositBalanceRepository depositBalanceRepository;
 
 	/**
-	 * @return 새로 기록하면 true, 같은 멱등키로 이미 기록했으면 false
+	 * @return 새로 기록하면 새 거래 ID와 true, 같은 멱등키로 이미 기록했으면 기존 거래 ID와 false
 	 */
 	@Transactional
-	public boolean record(LedgerRecordCommand command) {
+	public LedgerRecordResult record(LedgerRecordCommand command) {
 		// 1. 거래 저장. 같은 멱등키가 있으면 종료
 		Optional<Long> savedTransactionId = ledgerTransactionRepository.saveIfAbsent(createTransaction(command));
 		if (savedTransactionId.isEmpty()) {
-			return false;
+			return new LedgerRecordResult(findTransactionId(command.idempotencyKey()), false);
 		}
 		Long transactionId = savedTransactionId.get();
 		List<LedgerLine> lines = command.lines().values();
@@ -54,7 +54,7 @@ public class LedgerRecordService {
 
 		// 4. 기록 저장
 		ledgerTransactionRepository.saveEntries(entries);
-		return true;
+		return new LedgerRecordResult(transactionId, true);
 	}
 
 	private LedgerTransaction createTransaction(LedgerRecordCommand command) {
@@ -68,6 +68,11 @@ public class LedgerRecordService {
 				.description(command.description())
 				.occurredAt(command.occurredAt())
 				.build();
+	}
+
+	private Long findTransactionId(String idempotencyKey) {
+		return ledgerTransactionRepository.findIdByIdempotencyKey(idempotencyKey)
+				.orElseThrow(() -> new IllegalStateException("이미 기록한 원장 거래를 찾을 수 없습니다."));
 	}
 
 	/**

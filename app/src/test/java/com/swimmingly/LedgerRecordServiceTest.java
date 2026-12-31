@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import com.swimmingly.common.exception.GeneralException;
 import com.swimmingly.settlement.ledger.application.LedgerRecordCommand;
+import com.swimmingly.settlement.ledger.application.LedgerRecordResult;
 import com.swimmingly.settlement.ledger.application.LedgerRecordService;
 import com.swimmingly.settlement.ledger.domain.AccountType;
 import com.swimmingly.settlement.ledger.domain.LedgerErrorStatus;
@@ -72,9 +73,10 @@ class LedgerRecordServiceTest {
 	void firstCharge() {
 		String key = newKey();
 
-		boolean recorded = ledgerRecordService.record(charge(key, 10_000));
+		LedgerRecordResult result = ledgerRecordService.record(charge(key, 10_000));
 
-		assertThat(recorded).isTrue();
+		assertThat(result.recorded()).isTrue();
+		assertThat(result.transactionId()).isEqualTo(findTransactionId(key));
 		assertThat(balance()).isEqualTo(10_000);
 		assertThat(findEntries(key))
 				.extracting(Entry::accountType, Entry::ownerId, Entry::amount, Entry::balanceAfter)
@@ -90,9 +92,9 @@ class LedgerRecordServiceTest {
 		ledgerRecordService.record(charge(newKey(), 10_000));
 		String key = newKey();
 
-		boolean recorded = ledgerRecordService.record(charge(key, 5_000));
+		LedgerRecordResult result = ledgerRecordService.record(charge(key, 5_000));
 
-		assertThat(recorded).isTrue();
+		assertThat(result.recorded()).isTrue();
 		assertThat(balance()).isEqualTo(15_000);
 		assertThat(findEntries(key))
 				.extracting(Entry::accountType, Entry::ownerId, Entry::amount, Entry::balanceAfter)
@@ -109,9 +111,9 @@ class LedgerRecordServiceTest {
 		Long attemptId = newAttemptId();
 		String key = paymentKey(attemptId);
 
-		boolean recorded = ledgerRecordService.record(payment(attemptId, 4_000, 3_000));
+		LedgerRecordResult result = ledgerRecordService.record(payment(attemptId, 4_000, 3_000));
 
-		assertThat(recorded).isTrue();
+		assertThat(result.recorded()).isTrue();
 		assertThat(balance()).isEqualTo(3_000);
 		assertThat(findEntries(key))
 				.extracting(Entry::accountType, Entry::ownerId, Entry::amount, Entry::balanceAfter,
@@ -127,12 +129,12 @@ class LedgerRecordServiceTest {
 	@DisplayName("같은 멱등키로 다시 요청하면 false를 반환하고 기록과 잔액은 그대로다")
 	void duplicateIdempotencyKey() {
 		String key = newKey();
-		ledgerRecordService.record(charge(key, 10_000));
+		LedgerRecordResult first = ledgerRecordService.record(charge(key, 10_000));
 		List<Entry> entries = findEntries(key);
 
-		boolean recorded = ledgerRecordService.record(charge(key, 10_000));
+		LedgerRecordResult result = ledgerRecordService.record(charge(key, 10_000));
 
-		assertThat(recorded).isFalse();
+		assertThat(result).isEqualTo(new LedgerRecordResult(first.transactionId(), false));
 		assertThat(balance()).isEqualTo(10_000);
 		assertThat(countTransactions(key)).isEqualTo(1);
 		assertThat(findEntries(key)).isEqualTo(entries).hasSize(2);
@@ -152,7 +154,7 @@ class LedgerRecordServiceTest {
 
 		ledgerRecordService.record(charge(newKey(), 1));
 
-		assertThat(ledgerRecordService.record(payment(attemptId, 4_000, 3_000))).isTrue();
+		assertThat(ledgerRecordService.record(payment(attemptId, 4_000, 3_000)).recorded()).isTrue();
 		assertThat(balance()).isZero();
 		assertThat(findEntries(key)).hasSize(3);
 	}
@@ -178,11 +180,11 @@ class LedgerRecordServiceTest {
 		Long firstAttemptId = newAttemptId();
 		Long secondAttemptId = newAttemptId();
 
-		assertThat(ledgerRecordService.record(payment(firstAttemptId, 4_000, 3_000))).isTrue();
+		assertThat(ledgerRecordService.record(payment(firstAttemptId, 4_000, 3_000)).recorded()).isTrue();
 		assertThat(balance()).isEqualTo(3_000);
-		assertThat(ledgerRecordService.record(paymentRevert(firstAttemptId, 4_000, 3_000))).isTrue();
+		assertThat(ledgerRecordService.record(paymentRevert(firstAttemptId, 4_000, 3_000)).recorded()).isTrue();
 		assertThat(balance()).isEqualTo(10_000);
-		assertThat(ledgerRecordService.record(payment(secondAttemptId, 4_000, 3_000))).isTrue();
+		assertThat(ledgerRecordService.record(payment(secondAttemptId, 4_000, 3_000)).recorded()).isTrue();
 
 		assertThat(balance()).isEqualTo(3_000);
 		List<String> keys = List.of(paymentKey(firstAttemptId), paymentRevertKey(firstAttemptId),
@@ -205,7 +207,7 @@ class LedgerRecordServiceTest {
 		assertThat(countAccounts("SELLER_PAYABLE", sellerId)).isZero();
 		assertThat(countAccounts("PAID_OUT", sellerId)).isZero();
 
-		boolean recorded = ledgerRecordService.record(LedgerRecordCommand.builder()
+		LedgerRecordResult result = ledgerRecordService.record(LedgerRecordCommand.builder()
 				.txType(LedgerTxType.PAYOUT)
 				.idempotencyKey(key)
 				.refType(LedgerRefType.SETTLEMENT)
@@ -219,7 +221,7 @@ class LedgerRecordServiceTest {
 						new LedgerLine(AccountType.PAID_OUT, sellerId, 9_000, null, null))))
 				.build());
 
-		assertThat(recorded).isTrue();
+		assertThat(result.recorded()).isTrue();
 		assertThat(countAccounts("SELLER_PAYABLE", sellerId)).isEqualTo(1);
 		assertThat(countAccounts("PAID_OUT", sellerId)).isEqualTo(1);
 		assertThat(findEntries(key))
@@ -239,7 +241,7 @@ class LedgerRecordServiceTest {
 		String key = newKey();
 
 		transactionTemplate.executeWithoutResult(status -> {
-			assertThat(ledgerRecordService.record(charge(key, 10_000))).isTrue();
+			assertThat(ledgerRecordService.record(charge(key, 10_000)).recorded()).isTrue();
 			status.setRollbackOnly();
 		});
 
@@ -328,6 +330,11 @@ class LedgerRecordServiceTest {
 				SELECT count(*) FROM ledger_entry e JOIN ledger_account a ON a.id = e.account_id
 				WHERE a.account_type = 'DEPOSIT' AND a.owner_id = ?
 				""", Long.class, userId);
+	}
+
+	private Long findTransactionId(String key) {
+		return jdbcTemplate.queryForObject("SELECT id FROM ledger_transaction WHERE idempotency_key = ?", Long.class,
+				key);
 	}
 
 	private Transaction findTransaction(String key) {
