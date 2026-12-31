@@ -70,4 +70,21 @@ public class User {
 
 	@Column(nullable = false)
 	private Instant termsAgreedAt;
+
+
+	// user 생성
+	public static User create(String name, String phone, LocalDate birthDate, String nickname, String diHash, Instant termsAgreedAt){
+		User user = new User();
+		user.name = name;
+		user.phone = phone;
+		user.birthDate = birthDate;
+		user.nickname = nickname;
+		user.diHash = diHash;
+		user.termsAgreedAt = termsAgreedAt;
+
+		user.role = UserRole.USER;
+		user.status = UserStatus.ACTIVE;
+
+		return user;
+	}
 }
