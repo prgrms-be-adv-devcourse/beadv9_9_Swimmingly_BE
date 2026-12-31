@@ -8,6 +8,7 @@ include 'common'
 include 'contract'
 
 // 도메인 모듈
+include 'auth'
 include 'user'
 include 'auction'
 include 'drop'
