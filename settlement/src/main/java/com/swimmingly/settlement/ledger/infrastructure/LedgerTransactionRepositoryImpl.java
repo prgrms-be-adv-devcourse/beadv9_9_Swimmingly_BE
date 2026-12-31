@@ -30,8 +30,13 @@ class LedgerTransactionRepositoryImpl implements LedgerTransactionRepository {
 	}
 
 	@Override
-	public Optional<Long> findIdByIdempotencyKey(String idempotencyKey) {
-		return ledgerTransactionJpaRepository.findIdByIdempotencyKey(idempotencyKey);
+	public Optional<LedgerTransaction> findByIdempotencyKey(String idempotencyKey) {
+		return ledgerTransactionJpaRepository.findByIdempotencyKey(idempotencyKey);
+	}
+
+	@Override
+	public List<LedgerEntry> findEntriesByTransactionId(Long transactionId) {
+		return ledgerEntryJpaRepository.findByTransactionId(transactionId);
 	}
 
 	@Override

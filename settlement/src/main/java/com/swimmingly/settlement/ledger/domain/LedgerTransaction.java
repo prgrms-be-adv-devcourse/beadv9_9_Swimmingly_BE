@@ -9,6 +9,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.util.Objects;
 import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
@@ -72,5 +73,15 @@ public class LedgerTransaction {
 		this.orderNo = orderNo;
 		this.description = description;
 		this.occurredAt = occurredAt;
+	}
+
+	/**
+	 * 같은 멱등키로 다시 온 요청이 같은 거래인지 확인합니다. occurredAt, orderNo, description은 비교하지 않습니다.
+	 */
+	public boolean hasSameContent(LedgerTransaction other) {
+		return txType == other.txType
+				&& refType == other.refType
+				&& Objects.equals(refId, other.refId)
+				&& Objects.equals(paymentId, other.paymentId);
 	}
 }

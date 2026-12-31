@@ -75,6 +75,27 @@ class LedgerRecordServiceConcurrencyTest {
 	}
 
 	@Test
+	@DisplayName("같은 멱등키로 금액이 다른 충전 2건이 동시에 오면 1건만 기록하고 나머지는 LEDGER-002다")
+	void sameIdempotencyKeyWithDifferentAmounts() throws Exception {
+		String key = newKey();
+
+		List<Result> results = recordConcurrently(List.of(charge(key, 10_000), charge(key, 5_000)));
+
+		assertThat(results).filteredOn(Result::recorded)
+				.singleElement()
+				.extracting(Result::transactionId)
+				.isEqualTo(findTransactionId(key));
+		assertThat(results).filteredOn(result -> !result.recorded())
+				.singleElement()
+				.extracting(Result::error)
+				.isInstanceOfSatisfying(GeneralException.class,
+						e -> assertThat(e.getErrorCode()).isEqualTo(LedgerErrorStatus.IDEMPOTENCY_CONFLICT));
+		assertThat(countTransactions(key)).isEqualTo(1);
+		assertThat(balance()).isEqualTo(results.getFirst().recorded() ? 10_000 : 5_000);
+		assertLedgerMatches(key);
+	}
+
+	@Test
 	@DisplayName("잔액만큼의 결제 2건이 동시에 오면 1건만 성공하고 나머지는 잔액 부족이다")
 	void concurrentPayments() throws Exception {
 		String chargeKey = newKey();

@@ -28,4 +28,6 @@ interface LedgerTransactionJpaRepository extends JpaRepository<LedgerTransaction
 
 	@Query("SELECT t.id FROM LedgerTransaction t WHERE t.idempotencyKey = :idempotencyKey")
 	Optional<Long> findIdByIdempotencyKey(@Param("idempotencyKey") String idempotencyKey);
+
+	Optional<LedgerTransaction> findByIdempotencyKey(String idempotencyKey);
 }

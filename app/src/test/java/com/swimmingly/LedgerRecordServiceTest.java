@@ -18,6 +18,7 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
 import javax.sql.DataSource;
@@ -27,6 +28,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -138,6 +140,98 @@ class LedgerRecordServiceTest {
 		assertThat(balance()).isEqualTo(10_000);
 		assertThat(countTransactions(key)).isEqualTo(1);
 		assertThat(findEntries(key)).isEqualTo(entries).hasSize(2);
+	}
+
+	@Test
+	@DisplayName("같은 멱등키로 금액이 다르면 LEDGER-002이고 기존 기록은 그대로다")
+	void conflictByAmount() {
+		String key = newKey();
+		ledgerRecordService.record(charge(key, 10_000));
+
+		assertIdempotencyConflict(charge(key, 5_000));
+	}
+
+	@Test
+	@DisplayName("같은 멱등키로 회원이 다르면 LEDGER-002이고 새 회원의 계정과 잔액을 만들지 않는다")
+	void conflictByUser() {
+		String key = newKey();
+		ledgerRecordService.record(charge(key, 10_000));
+		Long otherUserId = USER_ID_SEQUENCE.incrementAndGet();
+
+		assertIdempotencyConflict(command(key, 1L, List.of(
+				new LedgerLine(AccountType.PG_PENDING, 0L, -10_000, null, null),
+				new LedgerLine(AccountType.DEPOSIT, otherUserId, 10_000, null, null))));
+
+		assertThat(countAccounts("DEPOSIT", otherUserId)).isZero();
+		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM deposit_balance WHERE user_id = ?",
+				Long.class, otherUserId)).isZero();
+	}
+
+	@Test
+	@DisplayName("같은 멱등키로 합계는 같고 상품별 내역이 다르면 LEDGER-002이고 기존 기록은 그대로다")
+	void conflictByOrderItems() {
+		ledgerRecordService.record(charge(newKey(), 10_000));
+		String key = newKey();
+		ledgerRecordService.record(command(key, 1L, List.of(deposit(-7_000), item(10L, 4_000), item(11L, 3_000))));
+
+		assertIdempotencyConflict(
+				command(key, 1L, List.of(deposit(-7_000), item(10L, 3_000), item(11L, 4_000))));
+	}
+
+	@Test
+	@DisplayName("같은 멱등키로 refId가 다르면 LEDGER-002이고 기존 기록은 그대로다")
+	void conflictByRefId() {
+		String key = newKey();
+		List<LedgerLine> lines = List.of(
+				new LedgerLine(AccountType.PG_PENDING, 0L, -10_000, null, null), deposit(10_000));
+		ledgerRecordService.record(command(key, 1L, lines));
+
+		assertIdempotencyConflict(command(key, 2L, lines));
+	}
+
+	@Test
+	@DisplayName("같은 멱등키로 같은 줄의 개수만 다르면 LEDGER-002이고 기존 기록은 그대로다")
+	void conflictByLineCount() {
+		ledgerRecordService.record(charge(newKey(), 10_000));
+		String key = newKey();
+		ledgerRecordService.record(command(key, 1L,
+				List.of(deposit(-3_000), item(10L, 1_000), item(10L, 1_000), item(11L, 1_000))));
+
+		assertIdempotencyConflict(command(key, 1L,
+				List.of(deposit(-3_000), item(10L, 1_000), item(11L, 1_000), item(11L, 1_000))));
+	}
+
+	@Test
+	@DisplayName("같은 멱등키로 줄 순서, occurredAt, orderNo, description만 다르면 기존 거래 ID와 false를 반환한다")
+	void sameContent() {
+		ledgerRecordService.record(charge(newKey(), 10_000));
+		String key = newKey();
+		LedgerLine deposit = deposit(-6_000);
+		LedgerLine firstItem = item(10L, 1_000);
+		LedgerLine secondItem = item(11L, 4_000);
+		LedgerRecordCommand.LedgerRecordCommandBuilder builder = LedgerRecordCommand.builder()
+				.txType(LedgerTxType.PAYMENT)
+				.idempotencyKey(key)
+				.refType(LedgerRefType.PAYMENT_ATTEMPT)
+				.refId(1L)
+				.paymentId(PAYMENT_ID);
+		LedgerRecordResult first = ledgerRecordService.record(builder
+				.orderNo("ORDER-1")
+				.description("예치금 결제")
+				.occurredAt(Instant.parse("2026-12-01T00:00:00Z"))
+				.lines(new LedgerLines(List.of(deposit, firstItem, firstItem, secondItem)))
+				.build());
+		Snapshot before = snapshot(key);
+
+		LedgerRecordResult result = ledgerRecordService.record(builder
+				.orderNo("ORDER-2")
+				.description(null)
+				.occurredAt(Instant.parse("2026-12-02T00:00:00Z"))
+				.lines(new LedgerLines(List.of(secondItem, firstItem, deposit, firstItem)))
+				.build());
+
+		assertThat(result).isEqualTo(new LedgerRecordResult(first.transactionId(), false));
+		assertThat(snapshot(key)).isEqualTo(before);
 	}
 
 	@Test
@@ -265,6 +359,25 @@ class LedgerRecordServiceTest {
 				.build();
 	}
 
+	private LedgerRecordCommand command(String key, Long refId, List<LedgerLine> lines) {
+		return LedgerRecordCommand.builder()
+				.txType(LedgerTxType.CHARGE)
+				.idempotencyKey(key)
+				.refType(LedgerRefType.PAYMENT)
+				.refId(refId)
+				.occurredAt(Instant.now())
+				.lines(new LedgerLines(lines))
+				.build();
+	}
+
+	private LedgerLine deposit(long amount) {
+		return new LedgerLine(AccountType.DEPOSIT, userId, amount, null, null);
+	}
+
+	private static LedgerLine item(Long orderItemId, long amount) {
+		return new LedgerLine(AccountType.ESCROW, 0L, amount, orderItemId, null);
+	}
+
 	private LedgerRecordCommand payment(Long attemptId, long itemAmount, long shippingFee) {
 		return LedgerRecordCommand.builder()
 				.txType(LedgerTxType.PAYMENT)
@@ -303,6 +416,34 @@ class LedgerRecordServiceTest {
 		assertThatExceptionOfType(GeneralException.class)
 				.isThrownBy(() -> ledgerRecordService.record(command))
 				.satisfies(e -> assertThat(e.getErrorCode()).isEqualTo(LedgerErrorStatus.INSUFFICIENT_BALANCE));
+	}
+
+	/**
+	 * 이미 기록한 멱등키로 다른 내용을 요청하면 LEDGER-002이고, 거래·기록·잔액·계정이 그대로인지 확인합니다.
+	 */
+	private void assertIdempotencyConflict(LedgerRecordCommand command) {
+		Snapshot before = snapshot(command.idempotencyKey());
+
+		assertThatExceptionOfType(GeneralException.class)
+				.isThrownBy(() -> ledgerRecordService.record(command))
+				.withMessage("같은 요청이 다른 내용으로 이미 처리되었습니다.")
+				.satisfies(e -> {
+					assertThat(e.getErrorCode()).isEqualTo(LedgerErrorStatus.IDEMPOTENCY_CONFLICT);
+					assertThat(e.getErrorCode().getCode()).isEqualTo("LEDGER-002");
+					assertThat(e.getErrorCode().getHttpStatus()).isEqualTo(HttpStatus.CONFLICT);
+				});
+
+		assertThat(snapshot(command.idempotencyKey())).isEqualTo(before);
+	}
+
+	private Snapshot snapshot(String key) {
+		return new Snapshot(
+				jdbcTemplate.queryForMap("SELECT * FROM ledger_transaction WHERE idempotency_key = ?", key),
+				findEntries(key),
+				balance(),
+				jdbcTemplate.queryForObject("SELECT count(*) FROM ledger_transaction", Long.class),
+				jdbcTemplate.queryForObject("SELECT count(*) FROM ledger_entry", Long.class),
+				jdbcTemplate.queryForObject("SELECT count(*) FROM ledger_account", Long.class));
 	}
 
 	private void assertSumIsZero(String key) {
@@ -374,6 +515,10 @@ class LedgerRecordServiceTest {
 	}
 
 	private record Transaction(String txType, String refType, Long refId, Long paymentId) {
+	}
+
+	private record Snapshot(Map<String, Object> transaction, List<Entry> entries, Long balance, Long transactionCount,
+			Long entryCount, Long accountCount) {
 	}
 
 	private record Entry(String accountType, Long ownerId, long amount, Long balanceAfter, Long orderItemId,

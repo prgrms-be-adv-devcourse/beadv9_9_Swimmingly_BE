@@ -12,7 +12,9 @@ public interface LedgerTransactionRepository {
 	 */
 	Optional<Long> saveIfAbsent(LedgerTransaction transaction);
 
-	Optional<Long> findIdByIdempotencyKey(String idempotencyKey);
+	Optional<LedgerTransaction> findByIdempotencyKey(String idempotencyKey);
+
+	List<LedgerEntry> findEntriesByTransactionId(Long transactionId);
 
 	void saveEntries(List<LedgerEntry> entries);
 }
