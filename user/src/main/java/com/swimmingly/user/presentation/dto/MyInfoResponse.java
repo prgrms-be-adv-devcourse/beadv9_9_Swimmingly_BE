@@ -12,6 +12,11 @@ public record MyInfoResponse(
 ) {
 
 	public static MyInfoResponse from(MyInfoResult result){
-		return new MyInfoResponse(result.userId(), result.nickname(), result.name(), result.phone(), result.role());
+		return new MyInfoResponse(result.userId(), result.nickname(), result.name(), maskPhone(result.phone()), result.role());
+	}
+
+	// 전화번호 마스킹 처리
+	private static String maskPhone(String phone){
+		return phone.substring(0, 3) + "-****-" + phone.substring(phone.length() - 4);
 	}
 }
