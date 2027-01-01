@@ -11,3 +11,7 @@ spring:
     hibernate:
       # 테이블은 Flyway가 만들고, Hibernate는 엔티티와 일치하는지만 확인합니다.
       ddl-auto: validate
+
+jwt:
+  secret-key: ${JWT_SECRET_KEY}
+  access-token-expiration: 30m
