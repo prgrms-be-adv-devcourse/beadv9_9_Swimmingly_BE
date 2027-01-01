@@ -12,11 +12,21 @@
 처음 한 번은 환경 변수를 설정합니다. `.env`는 Git에 올라가지 않습니다.
 
 1. 최상위 폴더의 `.env.example`을 복사해 `.env`를 만듭니다.
-2. `JWT_SECRET_KEY=` 뒤에 32자 이상의 임의 문자열을 공백 없이 넣습니다. PowerShell에서는 아래 명령으로 만들 수 있습니다.
+2. 아래 명령을 터미널에서 실행하면 임의의 문자열이 나옵니다.
+
+Windows (PowerShell)
 
 ```powershell
 [guid]::NewGuid().ToString("N") + [guid]::NewGuid().ToString("N")
 ```
+
+Mac (터미널)
+
+```bash
+openssl rand -hex 32
+```
+
+3. 나온 문자열을 복사해 `.env`의 `JWT_SECRET_KEY=` 뒤에 공백 없이 붙여넣습니다. 만든 값은 공유하거나 커밋하지 않습니다.
 
 
 ## 처음 실행하기
@@ -127,7 +137,9 @@ public class ProductController {
 
 **3. 애플리케이션을 다시 실행하고 호출합니다.** `app`에 따로 등록할 것은 없습니다.
 
-회원가입, 로그인, Swagger를 제외한 API는 로그인이 필요합니다. 로그인 API(`POST /api/v1/auth/login`)로 받은 `accessToken`을 헤더에 넣습니다.
+회원가입, 로그인, 상품 조회, Swagger를 제외한 API는 로그인이 필요합니다. 상품 조회는 바로 호출할 수 있습니다.
+
+로그인이 필요한 API는 로그인 API(`POST /api/v1/auth/login`)로 받은 `accessToken`을 헤더에 넣습니다.
 
 ```bash
 curl -H "Authorization: Bearer 발급받은_토큰" http://localhost:8080/api/v1/products/1
