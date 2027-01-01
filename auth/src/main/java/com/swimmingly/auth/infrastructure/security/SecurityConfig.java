@@ -28,7 +28,9 @@ public class SecurityConfig {
 				.authorizeHttpRequests(auth -> auth
 						.requestMatchers(HttpMethod.POST, "/api/v1/users", "/api/v1/auth/login").permitAll()
 						.requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
+						.requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
 						.anyRequest().authenticated())
+
 				.exceptionHandling(exception -> exception
 						.authenticationEntryPoint(securityErrorHandler) // 401
 				.accessDeniedHandler(securityErrorHandler))		// 403
