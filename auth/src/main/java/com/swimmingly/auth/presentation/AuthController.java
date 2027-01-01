@@ -1,7 +1,10 @@
 package com.swimmingly.auth.presentation;
 
 
+import com.swimmingly.auth.application.LoginService;
 import com.swimmingly.auth.application.SignupService;
+import com.swimmingly.auth.presentation.dto.LoginRequest;
+import com.swimmingly.auth.presentation.dto.LoginResponse;
 import com.swimmingly.auth.presentation.dto.SignupRequest;
 import com.swimmingly.auth.presentation.dto.SignupResponse;
 import com.swimmingly.common.response.ApiResponse;
@@ -25,6 +28,7 @@ import java.net.URI;
 public class AuthController {
 
 	private final SignupService signupService;
+	private final LoginService loginService;
 
 	@Operation(summary = "일반 회원가입")
 	@PostMapping("/users")
@@ -32,5 +36,13 @@ public class AuthController {
 		Long userId = signupService.signup(request.toCommand());
 		return ResponseEntity.created(URI.create("/api/v1/users/me"))
 				.body(ApiResponse.success(SuccessStatus.CREATED, new SignupResponse(userId)));
+	}
+
+	@Operation(summary = "일반 로그인")
+	@PostMapping("/auth/login")
+	public ApiResponse<LoginResponse> login(@Valid @RequestBody LoginRequest request){
+		String accessToken = loginService.login(request.toCommand());
+
+		return ApiResponse.success(new LoginResponse(accessToken));
 	}
 }

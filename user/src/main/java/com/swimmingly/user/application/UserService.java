@@ -1,10 +1,12 @@
 package com.swimmingly.user.application;
 
 import com.swimmingly.common.exception.GeneralException;
+import com.swimmingly.contract.user.dto.UserAuthResult;
 import com.swimmingly.contract.user.dto.UserCreateRequest;
 import com.swimmingly.contract.user.UserFacade;
 import com.swimmingly.user.domain.exception.UserErrorStatus;
 import com.swimmingly.user.domain.model.User;
+import com.swimmingly.user.domain.model.UserStatus;
 import com.swimmingly.user.domain.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -40,6 +42,22 @@ public class UserService implements UserFacade {
 
 		return user.getId();
 
+	}
+
+
+	@Override
+	@Transactional(readOnly = true)
+	public UserAuthResult getUserAuth(Long userId){
+
+		User user = userRepository.findById(userId)
+				.orElseThrow(() -> new
+						GeneralException(UserErrorStatus.USER_NOT_FOUND));
+
+		return new UserAuthResult(
+				user.getId(),
+				user.getRole().name(),
+				user.getStatus() == UserStatus.ACTIVE
+		);
 	}
 
 }
