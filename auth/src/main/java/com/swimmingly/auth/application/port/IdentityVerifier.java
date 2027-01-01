@@ -1,4 +1,6 @@
-package com.swimmingly.auth.application;
+package com.swimmingly.auth.application.port;
+
+import com.swimmingly.auth.application.dto.VerifiedIdentity;
 
 public interface IdentityVerifier {
 

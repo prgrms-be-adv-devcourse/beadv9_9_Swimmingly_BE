@@ -1,6 +1,6 @@
 package com.swimmingly.auth.infrastructure.security;
 
-import com.swimmingly.auth.application.TokenProvider;
+import com.swimmingly.auth.application.port.TokenProvider;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;

@@ -2,6 +2,8 @@ package com.swimmingly.auth.application;
 
 
 import com.swimmingly.auth.application.dto.SignupCommand;
+import com.swimmingly.auth.application.dto.VerifiedIdentity;
+import com.swimmingly.auth.application.port.IdentityVerifier;
 import com.swimmingly.auth.domain.exception.AuthErrorStatus;
 import com.swimmingly.auth.domain.model.LocalAccount;
 import com.swimmingly.auth.domain.repository.LocalAccountRepository;

@@ -2,6 +2,7 @@ package com.swimmingly.auth.application;
 
 
 import com.swimmingly.auth.application.dto.LoginCommand;
+import com.swimmingly.auth.application.port.TokenProvider;
 import com.swimmingly.auth.domain.exception.AuthErrorStatus;
 import com.swimmingly.auth.domain.model.LocalAccount;
 import com.swimmingly.auth.domain.repository.LocalAccountRepository;

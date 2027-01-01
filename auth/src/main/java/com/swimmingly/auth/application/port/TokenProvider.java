@@ -1,4 +1,4 @@
-package com.swimmingly.auth.application;
+package com.swimmingly.auth.application.port;
 
 public interface TokenProvider {
 

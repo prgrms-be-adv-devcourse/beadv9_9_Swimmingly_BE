@@ -2,6 +2,8 @@ package com.swimmingly.auth.application;
 
 
 import com.swimmingly.auth.application.dto.SignupCommand;
+import com.swimmingly.auth.application.dto.VerifiedIdentity;
+import com.swimmingly.auth.application.port.IdentityVerifier;
 import com.swimmingly.auth.domain.model.LocalAccount;
 import com.swimmingly.auth.domain.repository.LocalAccountRepository;
 import com.swimmingly.contract.user.UserFacade;
@@ -29,7 +31,8 @@ public class SignupServiceTest {
 
 	// 가짜 객체
 	@Mock LocalAccountRepository localAccountRepository;
-	@Mock IdentityVerifier identityVerifier;
+	@Mock
+	IdentityVerifier identityVerifier;
 	@Mock UserFacade userFacade;
 	@Mock PasswordEncoder passwordEncoder;
 	// 진짜 객체: 위의 가짜 객체들을 넣어서 생성
