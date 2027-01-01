@@ -15,6 +15,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import static org.hamcrest.Matchers.not;
+
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest(properties = "jwt.secret-key=test-only-jwt-secret-key-at-least-32-bytes")
 @AutoConfigureMockMvc
@@ -76,5 +78,19 @@ class AuthFlowTest {
 				.andReturn().getResponse().getContentAsString();
 
 		return JsonPath.read(response, "$.data.accessToken");
+	}
+
+	@Test
+	void 상품_조회는_토큰이_없어도_막지_않는다() throws Exception {
+		mockMvc.perform(get("/api/v1/products"))
+				.andExpect(status().is(not(401)));
+		mockMvc.perform(get("/api/v1/products/1"))
+				.andExpect(status().is(not(401)));
+	}
+
+	@Test
+	void 상품_등록은_토큰이_없으면_401을_응답한다() throws Exception {
+		mockMvc.perform(post("/api/v1/products"))
+				.andExpect(status().isUnauthorized());
 	}
 }
