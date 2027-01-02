@@ -18,6 +18,9 @@
 
 ## 2. 실행 환경과 명령어
 
+로컬 실행에는 루트의 `.env`에 `JWT_SECRET_KEY`가 필요하다. 설정 방법은 README의 "환경 변수 설정하기"를 따르고, `.env`의 값은 출력하거나 커밋하지 않는다.
+
+
 Java 21, Spring Boot 4, Gradle 멀티 모듈, PostgreSQL 17을 사용한다. 세부 버전은 Gradle과 DB 실행 설정에서 확인한다. 모든 명령은 저장소 루트에서 실행한다. Windows 명령 프롬프트에서는 `./gradlew` 대신 `gradlew.bat`을 쓴다.
 
 ```bash

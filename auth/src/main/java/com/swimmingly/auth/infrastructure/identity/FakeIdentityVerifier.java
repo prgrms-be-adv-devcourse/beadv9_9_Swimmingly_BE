@@ -1,7 +1,7 @@
 package com.swimmingly.auth.infrastructure.identity;
 
-import com.swimmingly.auth.application.IdentityVerifier;
-import com.swimmingly.auth.application.VerifiedIdentity;
+import com.swimmingly.auth.application.port.IdentityVerifier;
+import com.swimmingly.auth.application.dto.VerifiedIdentity;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 

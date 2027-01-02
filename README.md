@@ -7,6 +7,28 @@
 
 **기술 스택:** Java 21, Spring Boot 4.2.1, Gradle, PostgreSQL 17
 
+## 환경 변수 설정하기
+
+처음 한 번은 환경 변수를 설정합니다. `.env`는 Git에 올라가지 않습니다.
+
+1. 최상위 폴더의 `.env.example`을 복사해 `.env`를 만듭니다.
+2. 아래 명령을 터미널에서 실행하면 임의의 문자열이 나옵니다.
+
+Windows (PowerShell)
+
+```powershell
+[guid]::NewGuid().ToString("N") + [guid]::NewGuid().ToString("N")
+```
+
+Mac (터미널)
+
+```bash
+openssl rand -hex 32
+```
+
+3. 나온 문자열을 복사해 `.env`의 `JWT_SECRET_KEY=` 뒤에 공백 없이 붙여넣습니다. 만든 값은 공유하거나 커밋하지 않습니다.
+
+
 ## 처음 실행하기
 
 Java 21과 Docker가 필요합니다. Gradle은 따로 설치하지 않아도 됩니다.
@@ -115,10 +137,12 @@ public class ProductController {
 
 **3. 애플리케이션을 다시 실행하고 호출합니다.** `app`에 따로 등록할 것은 없습니다.
 
-아직 보안 설정이 없어 모든 API에 로그인이 필요합니다. 비밀번호는 실행 로그의 `Using generated security password` 뒤에 나오며, 실행할 때마다 바뀝니다.
+회원가입, 로그인, 상품·경매 조회, Swagger를 제외한 API는 로그인이 필요합니다. 상품·경매 조회는 바로 호출할 수 있습니다.
+
+로그인이 필요한 API는 로그인 API(`POST /api/v1/auth/login`)로 받은 `accessToken`을 헤더에 넣습니다.
 
 ```bash
-curl -u user:로그에_나온_비밀번호 http://localhost:8080/api/v1/products/1
+curl -H "Authorization: Bearer 발급받은_토큰" http://localhost:8080/api/v1/products/1
 ```
 
 ## 공통 응답과 예외 처리
@@ -207,11 +231,13 @@ JSON 문법이나 타입이 잘못된 요청은 필드를 특정할 수 없어 `
 ### 주의할 점
 
 - `ApiResponse`는 `com.swimmingly.common.response.ApiResponse`를 import합니다. Swagger에도 이름이 같은 어노테이션이 있습니다.
-- 로그인하지 않았거나 권한이 없을 때의 응답은 아직 이 형식이 아닙니다. Security 설정을 만들 때 맞출 예정입니다.
+- 로그인하지 않았으면 401 `COMMON-002`, 권한이 없으면 403 `COMMON-003`을 같은 형식으로 응답합니다.
 
 ## API 명세 (Swagger)
 
-애플리케이션을 실행하고 `http://localhost:8080/swagger-ui.html`에 접속합니다. 로그인 화면이 나오면 사용자 이름 `user`와 실행 로그의 비밀번호를 입력합니다.
+애플리케이션을 실행하고 `http://localhost:8080/swagger-ui.html`에 접속합니다. 
+
+로그인이 필요한 API는 로그인 API로 받은 `accessToken`을 오른쪽 위 **Authorize**에 입력한 뒤 호출합니다. `Bearer`는 자동으로 붙으므로 토큰만 넣습니다.
 
 컨트롤러는 자동으로 명세에 추가됩니다. 설명을 더하려면 컨트롤러에 `@Tag`, 메서드에 `@Operation`을 붙입니다.
 
@@ -323,9 +349,10 @@ PostgreSQL에서만 동작하는 쿼리는 H2에서 실패할 수 있으니 `app
 | 다른 모듈의 클래스를 import할 수 없음 | 도메인 모듈끼리는 직접 쓸 수 없습니다. `contract`에 인터페이스가 있는지 확인합니다. |
 | `모듈 경계 위반` 오류로 빌드 실패 | 오류에 나온 의존성을 `build.gradle`에서 제거하고 `contract`로 연동합니다. |
 | API가 404 | 패키지가 `com.swimmingly.<모듈명>`으로 시작하는지 확인합니다. |
-| API가 401 | 로그인이 필요합니다. 위의 `curl -u` 예시를 참고합니다. |
+| API가 401 | 토큰이 없거나 만료되었습니다(유효기간 30분). 다시 로그인해 새 토큰을 사용합니다. |
 | 실행할 때 DB 연결 실패 | IntelliJ라면 실행 구성에 `SPRING_PROFILES_ACTIVE=local`이 있는지, Docker가 켜져 있는지, `docker compose up -d`를 실행했는지 확인합니다. |
 | `app` 테스트만 실패 | Docker가 켜져 있는지 확인합니다. |
+| 실행할 때 `JWT_SECRET_KEY` 오류 | 최상위 폴더에 `.env`가 있고 값이 들어 있는지 확인합니다. |
 
 ## 새 도메인 모듈 추가
 
