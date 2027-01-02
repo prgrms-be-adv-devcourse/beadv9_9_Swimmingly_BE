@@ -1,0 +1,80 @@
+plugins {
+	id 'org.springframework.boot' version '4.2.1' apply false
+	id 'io.spring.dependency-management' version '1.1.7' apply false
+}
+
+// 모든 모듈의 공통 설정
+subprojects {
+	apply plugin: 'java-library'
+	apply plugin: 'io.spring.dependency-management'
+
+	group = 'com.swimmingly'
+	version = '0.0.1-SNAPSHOT'
+
+	java {
+		toolchain {
+			languageVersion = JavaLanguageVersion.of(21)
+		}
+	}
+
+	repositories {
+		mavenCentral()
+	}
+
+	dependencyManagement {
+		imports {
+			mavenBom org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES
+		}
+	}
+
+	// contract에는 인터페이스, DTO, 이벤트만 두므로 라이브러리를 넣지 않습니다.
+	if (name != 'contract') {
+		dependencies {
+			implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+			implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+			implementation 'org.springframework.boot:spring-boot-starter-validation'
+			implementation 'org.springframework.boot:spring-boot-starter-security'
+			implementation 'org.springframework.boot:spring-boot-starter-aspectj'
+			// Spring Boot가 버전을 관리하지 않아 직접 적습니다.
+			implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.3.1'
+
+			compileOnly 'org.projectlombok:lombok'
+			annotationProcessor 'org.projectlombok:lombok'
+
+			testImplementation 'org.springframework.boot:spring-boot-starter-test'
+			testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
+			testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
+			testCompileOnly 'org.projectlombok:lombok'
+			testAnnotationProcessor 'org.projectlombok:lombok'
+			// app은 PostgreSQL로만 테스트합니다.
+			if (project.name != 'app') {
+				testRuntimeOnly 'com.h2database:h2'
+			}
+			testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+		}
+	}
+
+	tasks.withType(JavaCompile).configureEach {
+		options.encoding = 'UTF-8'
+		// @PathVariable, @RequestParam 등이 파라미터 이름을 읽을 수 있게 합니다.
+		if (!options.compilerArgs.contains('-parameters')) {
+			options.compilerArgs.add('-parameters')
+		}
+	}
+
+	tasks.named('test') {
+		useJUnitPlatform()
+	}
+
+	// 모듈 경계 검사: app 외의 모듈이 허용되지 않은 모듈에 의존하면 빌드가 실패합니다.
+	if (name != 'app') {
+		def allowed = [path] + (name in ['common', 'contract'] ? [] : [':common', ':contract'])
+		configurations.all { configuration ->
+			configuration.dependencies.withType(ProjectDependency).all { dependency ->
+				if (!(dependency.path in allowed)) {
+					throw new GradleException("모듈 경계 위반: ${project.path}의 ${configuration.name}에 ${dependency.path} 의존성을 추가할 수 없습니다. 다른 도메인은 contract의 인터페이스나 이벤트로 연동하세요.")
+				}
+			}
+		}
+	}
+}

@@ -1,0 +1,10 @@
+dependencies {
+    implementation project(':common')
+    implementation project(':contract')
+    testImplementation testFixtures(project(':common'))
+
+    // JWT 생성과 검증
+    implementation 'io.jsonwebtoken:jjwt-api:0.13.0'
+    runtimeOnly 'io.jsonwebtoken:jjwt-impl:0.13.0'
+    runtimeOnly 'io.jsonwebtoken:jjwt-jackson:0.13.0'
+}
