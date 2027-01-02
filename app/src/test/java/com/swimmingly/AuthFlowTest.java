@@ -93,4 +93,12 @@ class AuthFlowTest {
 		mockMvc.perform(post("/api/v1/products"))
 				.andExpect(status().isUnauthorized());
 	}
+
+	@Test
+	void 경매_조회는_토큰이_없어도_막지_않는다() throws Exception {
+		mockMvc.perform(get("/api/v1/auctions"))
+				.andExpect(status().is(not(401)));
+		mockMvc.perform(get("/api/v1/auctions/1"))
+				.andExpect(status().is(not(401)));
+	}
 }

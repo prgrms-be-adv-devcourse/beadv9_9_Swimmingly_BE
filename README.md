@@ -137,7 +137,7 @@ public class ProductController {
 
 **3. 애플리케이션을 다시 실행하고 호출합니다.** `app`에 따로 등록할 것은 없습니다.
 
-회원가입, 로그인, 상품 조회, Swagger를 제외한 API는 로그인이 필요합니다. 상품 조회는 바로 호출할 수 있습니다.
+회원가입, 로그인, 상품·경매 조회, Swagger를 제외한 API는 로그인이 필요합니다. 상품·경매 조회는 바로 호출할 수 있습니다.
 
 로그인이 필요한 API는 로그인 API(`POST /api/v1/auth/login`)로 받은 `accessToken`을 헤더에 넣습니다.
 
